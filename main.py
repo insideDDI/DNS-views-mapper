@@ -185,9 +185,12 @@ for view in views:
 views = Query(DnsView, session=session).all()
 
 result = []
-result.append( '```mermaid')
+header = """<html>
+<body>
+<pre class="mermaid">"""
+result.append( header)
 result.append("%%{init: { 'theme':'dark', 'maxTextSize' : 999999999999 } }%%")
-result.append( '\n   graph LR')
+result.append( '\n   flowchart LR')
 for view in views:
     # Mermaid graph DNS view
     view_uid = f'dns_view_{view.id}'
@@ -218,8 +221,17 @@ for view in views:
             f_ip_uid = f'forwarder_ip_{f_ip.address.replace(".", "_")}'
             result.append( f'{zone_uid} --> {f_ip_uid}')
 
-result.append( '```')
+
+footer = """</pre>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@9/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
+</script>
+</body>
+</html>
+"""
+result.append(footer)
 print('\n'.join(result))
 
-with open('graph.md', 'w') as outf:
+with open('graph.html', 'w') as outf:
     outf.write('\n'.join(result))
