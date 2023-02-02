@@ -187,13 +187,31 @@ class Renderer:
     Class Renderer - renders graph per DNS view
     """
 
-    def __init__(self, session):
+    def __init__(self, 
+            session: session) -> None:
+        """
+        Consturctor of Renderer Class
+        """
         self.session = session
 
     @staticmethod
-    def visualize_results() -> None:
-        # Visualize results
-        views = Query(DnsView, session=session).all()
+    def visualize_results(view_names: list = []) -> None:
+        """ 
+        Static method visualize_results - Visualize results
+            depending on provided list of views. If no view
+            was provided, iterates over all views in db.
+        """
+
+        views: list() = []
+        if view_names:
+            for view_name in view_names:
+                query = Query(DnsView, session=session).filter(
+                        (DnsView.server_id == server_db.id) &
+                        (DnsView.name == view_name)
+                    )
+                views.append(query.one_or_none())
+        else:
+            views = Query(DnsView, session=session).all()
 
         result = []
         header = """<html>
@@ -250,4 +268,4 @@ mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
 
 if __name__ == "__main__":
     obj = Renderer(session=session)
-    obj.visualize_results()
+    obj.visualize_results(["full-internet", "restricted"])
