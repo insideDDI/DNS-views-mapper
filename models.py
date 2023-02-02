@@ -18,7 +18,8 @@ from sqlalchemy.orm import (
         relationship,
         backref,
         Session,
-        Mapped
+        Mapped,
+        Query
         )
 from sqlalchemy.ext.declarative import declarative_base
 
@@ -80,12 +81,24 @@ class DnsView(Base):
     zones = relationship("Zone", back_populates="dns_view")
 
     def __repr__(self):
-        return f'DnsView: name={name}, server_id={server_id}'
+        return f'DnsView: name={self.name}, server_id={self.server_id}'
 
 class ZoneType(en):
     master = 'master'
     slave = 'slave'
     forward = 'forward'
+    hint = 'hint'
+
+class ZoneIPAddress(Base):
+    __tablename__ = 'zone_ip_address'
+    id = Column(Integer, primary_key=True)
+    address = Column(String)
+    zone_id = Column(Integer,ForeignKey('zone.id'), nullable=False)
+    type = Column(Enum(IPType))
+
+    def __repr__(self):
+        return f'IPAddress={self.address}'
+
 
 class Zone(Base):
     __tablename__ = 'zone'
@@ -95,9 +108,11 @@ class Zone(Base):
     dns_view = relationship('DnsView', back_populates='zones')
     zone_type = Column(Enum(ZoneType))
     
-    forwarders = Column(Integer, ForeignKey('ip_address.id'))
-    masters = Column(Integer, ForeignKey('ip_address.id'))
+    forwarders = relationship('ZoneIPAddress')
+    # masters = Column(Integer, ForeignKey('ip_address.id'))
     name = Column(String)
 
+    def __repr__(self) -> str:
+        return f'Zone {self.zone_type.value} {self.name}'
 
 Base.metadata.create_all(engine)
