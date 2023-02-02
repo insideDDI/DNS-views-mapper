@@ -37,6 +37,7 @@ class IPType(en):
 
 class DnsServer(Base):
     __tablename__ = 'dns_server'
+    __allow_unmapped__ = True
 
     id = Column(Integer, primary_key=True)
     name = Column(String)
@@ -53,6 +54,8 @@ class DnsServer(Base):
 
 class IPAddress(Base):
     __tablename__ = 'ip_address'
+    __allow_unmapped__ = True
+
     id = Column(Integer, primary_key=True)
     address = Column(String)
     server_id = Column(Integer,ForeignKey('dns_server.id'), nullable=False)
@@ -63,6 +66,8 @@ class IPAddress(Base):
 
 class ViewIPAddress(Base):
     __tablename__ = 'view_ip_address'
+    __allow_unmapped__ = True
+
     id = Column(Integer, primary_key=True)
     address = Column(String)
     address_type = Column(Enum(IPType))
@@ -74,6 +79,8 @@ class ViewIPAddress(Base):
 
 class DnsView(Base):
     __tablename__ = 'dns_view'
+    __allow_unmapped__ = True
+
     id = Column(Integer, primary_key=True)
     name = Column(String)
     # server = relationship('DnsServer')
@@ -102,7 +109,8 @@ class ZoneIPAddress(Base):
 
 class Zone(Base):
     __tablename__ = 'zone'
-    
+    __allow_unmapped__ = True
+
     id = Column(Integer, primary_key=True)
     dns_view_id = Column(Integer, ForeignKey('dns_view.id'))
     dns_view = relationship('DnsView', back_populates='zones')
