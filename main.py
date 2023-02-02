@@ -181,48 +181,59 @@ for view in views:
                 ipv4_str = f_ip['ip_addr']
                 forwarder = update_zone_forwarders(zone_db.id, f_ip['ip_addr'])
 
-# Visualize results
-views = Query(DnsView, session=session).all()
 
-result = []
-header = """<html>
-<body>
-<pre class="mermaid">"""
-result.append( header)
-result.append("%%{init: { 'theme':'dark', 'maxTextSize' : 999999999999 } }%%")
-result.append( '\n   flowchart LR')
-for view in views:
-    # Mermaid graph DNS view
-    view_uid = f'dns_view_{view.id}'
-    view_name = view_uid + f'[{view.name}]'
-    result.append( str(view_name))
+class Renderer:
+    """
+    Class Renderer - renders graph per DNS view
+    """
 
-    # Forwarded box
-    view_forwarded_uid = f'forwarded_{view_uid}'
-    result.append( view_forwarded_uid)
+    def __init__(self, session):
+        self.session = session
+
+    @staticmethod
+    def visualize_results() -> None:
+        # Visualize results
+        views = Query(DnsView, session=session).all()
+
+        result = []
+        header = """<html>
+        <body>
+        <pre class="mermaid">"""
+        result.append( header)
+        result.append("%%{init: { 'theme':'dark', 'maxTextSize' : 999999999999 } }%%")
+        result.append( '\n   flowchart LR')
+        for view in views:
+            # Mermaid graph DNS view
+            view_uid = f'dns_view_{view.id}'
+            view_name = view_uid + f'[{view.name}]'
+            result.append( str(view_name))
+
+            # Forwarded box
+            view_forwarded_uid = f'forwarded_{view_uid}'
+            result.append( view_forwarded_uid)
     
-    # Arrow
-    result.append( f'{view_uid} --> {view_forwarded_uid}')
+            # Arrow
+            result.append( f'{view_uid} --> {view_forwarded_uid}')
 
-    # Get all zones of the view
-    zones = Query(Zone, session).filter(Zone.dns_view_id==view.id).all()
+            # Get all zones of the view
+            zones = Query(Zone, session).filter(Zone.dns_view_id==view.id).all()
 
-    for zone in zones:
-        f_ips = Query(ZoneIPAddress, session).filter(
-            (ZoneIPAddress.type == IPType.forwarder) &
-            (ZoneIPAddress.zone_id==zone.id)
-            ).all()
-        zone_uid = f'dns_zone_forward_{zone.id}'
-        zone_name = zone_uid + f'[{zone.name}]'
+            for zone in zones:
+                f_ips = Query(ZoneIPAddress, session).filter(
+                    (ZoneIPAddress.type == IPType.forwarder) &
+                    (ZoneIPAddress.zone_id==zone.id)
+                    ).all()
+                zone_uid = f'dns_zone_forward_{zone.id}'
+                zone_name = zone_uid + f'[{zone.name}]'
 
-        result.append( zone_name)
-        result.append( f'{view_forwarded_uid} --> {zone_uid}')
-        for f_ip in f_ips:
-            f_ip_uid = f'forwarder_ip_{f_ip.address.replace(".", "_")}'
-            result.append( f'{zone_uid} --> {f_ip_uid}')
+                result.append( zone_name)
+                result.append( f'{view_forwarded_uid} --> {zone_uid}')
+                for f_ip in f_ips:
+                    f_ip_uid = f'forwarder_ip_{f_ip.address.replace(".", "_")}'
+                    result.append( f'{zone_uid} --> {f_ip_uid}')
 
 
-footer = """</pre>
+        footer = """</pre>
 <script type="module">
 import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@9/dist/mermaid.esm.min.mjs';
 mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
@@ -230,8 +241,13 @@ mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
 </body>
 </html>
 """
-result.append(footer)
-print('\n'.join(result))
+        result.append(footer)
+        print('\n'.join(result))
 
-with open('graph.html', 'w') as outf:
-    outf.write('\n'.join(result))
+        with open('graph.html', 'w') as outf:
+            outf.write('\n'.join(result))
+
+
+if __name__ == "__main__":
+    obj = Renderer(session=session)
+    obj.visualize_results()
