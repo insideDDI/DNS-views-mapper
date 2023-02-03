@@ -27,3 +27,33 @@ classDiagram
     DnsServer "1" -- "1..*" DnsView
     DnsView "1" -- "1..*" DnsZone
 ```
+
+## Server to Zone mapping 
+
+```mermaid
+    flowchart LR
+    s[server] --> s_ip[IP Addresses list]
+
+    v[DNS view]
+
+    v -- listen --> s_ip
+
+    s --> v
+
+    z[DNS Zones auth] --> zone1[Zone X]
+    z --> zone2[Zone Y]
+    z --> zone3[Zone Z]
+ 
+
+    f[DNS Zones forwarding]
+    f_ip[Forwarder IP] --> xb[Server y]
+    f --> f_ip
+
+    fa[Forward all] 
+    fa_ip[Forwarder IP]
+    fa --> fa_ip --> xa[Server x]
+    v --> z
+    v --> f
+   
+    v --> fa
+```
