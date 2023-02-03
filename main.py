@@ -346,23 +346,38 @@ class Renderer:
         result.append( header)
         result.append("%%{init: { 'theme':'dark', 'maxTextSize' : 999999999999 } }%%")
         result.append( '\n   flowchart LR')
+
+        # Add servers to view
+        servers = Query(DnsServer, session=session).all()
+        for server in servers:
+            result.append(f'dns_server_{server.id}[{server.name}]')
+
+
         for view in views:
             # Mermaid graph DNS view
             view_uid = f'dns_view_{view.id}'
             view_name = view_uid + f'[{view.name}]'
             result.append( str(view_name))
+            result.append(f'dns_server_{view.server_id} --> {view_uid}')
 
             # Forwarded box
             view_forwarded_uid = f'forwarded_{view_uid}'
             result.append( view_forwarded_uid)
+
+            # Authoritative zones node
+            view_authoritative_uid = f'authoritative_{view_uid}'
+            result.append(view_authoritative_uid)
     
             # Arrow
             result.append( f'{view_uid} --> {view_forwarded_uid}')
+            result.append( f'{view_uid} --> {view_authoritative_uid}')
 
             # Get all zones of the view
-            zones = Query(Zone, session).filter(Zone.dns_view_id==view.id).all()
-
-            for zone in zones:
+            zones_f = Query(Zone, session).filter(
+                (Zone.dns_view_id==view.id) &
+                (Zone.zone_type == ZoneType.forward)
+                ).all()
+            for zone in zones_f:
                 f_ips = Query(ZoneIPAddress, session).filter(
                     (ZoneIPAddress.type == IPType.forwarder) &
                     (ZoneIPAddress.zone_id==zone.id)
