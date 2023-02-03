@@ -53,7 +53,15 @@ class LoadConfig:
             # Get view IP Addresses
             ips_values = view['match_destinations']['aml']
 
-            destination_ips = [s['ip4_addr'] for s in ips_values]
+            destination_ips = []
+            for apl in ips_values:
+                if 'ip4_addr' in apl.keys():
+                    # By IP Addresses
+                    destination_ips.append(apl['ip4_addr'])
+                elif 'acl_name' in apl.keys():
+                    # By ACLs
+                    raise ValueError('ACLs not yet supported')
+
             logging.debug(f'Destination ips: {destination_ips}')
 
             # Check if the view exists in database
