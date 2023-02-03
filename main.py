@@ -52,6 +52,7 @@ class LoadConfig:
 
             # Get view IP Addresses
             ips_values = view['match_destinations']['aml']
+
             destination_ips = [s['ip4_addr'] for s in ips_values]
             logging.debug(f'Destination ips: {destination_ips}')
 
@@ -382,4 +383,4 @@ mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
 if __name__ == "__main__":
     LoadConfig(sys.argv[1], sys.argv[2])
     obj = Renderer(session=session)
-    obj.visualize_results(["full-internet", "restricted"], server_ip=sys.argv[1])
+    obj.visualize_results(server_ip=sys.argv[1])
