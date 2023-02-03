@@ -424,12 +424,17 @@ mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
         result.append( header)
         result.append("%%{init: { 'theme':'dark', 'maxTextSize' : 999999999999 } }%%")
         result.append( '\n   flowchart LR')
+        # Add servers to view
+        servers = Query(DnsServer, session=session).all()
+        for server in servers:
+            result.append(f'dns_server_{server.id}[{server.name}]')
+
         for view in views:
             # Mermaid graph DNS view
             view_uid = f'dns_view_{view.id}'
             view_name = view_uid + f'[{view.name}]'
             result.append(str(view_name))
-
+            result.append(f'dns_server_{view.server_id} --> {view_uid}')
             # Forwarded box
             view_forwarded_uid = f'forwarded_{view_uid}'
             result.append(view_forwarded_uid)
