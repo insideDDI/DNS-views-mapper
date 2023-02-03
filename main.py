@@ -468,13 +468,13 @@ mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
         result.append(footer)
         print('\n'.join(result))
 
-        with open('graph.html', 'w') as outf:
+        with open('graph-min.html', 'w') as outf:
             outf.write('\n'.join(result))
 
 
 if __name__ == "__main__":
     LoadConfig(sys.argv[1], sys.argv[2])
     obj = Renderer(session=session)
-    obj.visualize_results([1, 2], server_ip=sys.argv[1])
+    obj.visualize_results(server_ip=sys.argv[1])
     print("#" *120)
-    obj.visualize_results_without_domains([1, 2], server_ip=sys.argv[1])
+    obj.visualize_results_without_domains(server_ip=sys.argv[1])
