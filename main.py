@@ -37,6 +37,10 @@ class LoadConfig:
         """
         Configuration load initializer
         """
+        if not server_ip:
+            raise Exception('Server IP address missing, eg. 10.0.2.10')
+        if not file_name:
+            raise Exception('Upload file missing, eg. 10.142.144.25.json')
         with open(file_name, 'r') as inf:
             data = inf.read()
             config = json.loads(data)
@@ -52,7 +56,6 @@ class LoadConfig:
 
             # Get view IP Addresses
             ips_values = view['match_destinations']['aml']
-
             destination_ips = [s['ip4_addr'] for s in ips_values]
             logging.debug(f'Destination ips: {destination_ips}')
 
@@ -304,7 +307,7 @@ class Renderer:
 
     @staticmethod
     def visualize_results(
-            view_names: list = [],
+            view_ids: list = [],
             server_ip: str = '') -> None:
         """ 
         Static method visualize_results - Visualize results
@@ -317,11 +320,11 @@ class Renderer:
                 server_ip, str(server_ip))
 
         views: list() = []
-        if view_names:
-            for view_name in view_names:
+        if view_ids:
+            for view_id in view_ids:
                 query = Query(DnsView, session=session).filter(
                         (DnsView.server_id == server_db.id) &
-                        (DnsView.name == view_name)
+                        (DnsView.id == view_id)
                     )
                 views.append(query.one_or_none())
         else:
@@ -379,8 +382,90 @@ mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
         with open('graph.html', 'w') as outf:
             outf.write('\n'.join(result))
 
+    @staticmethod
+    def visualize_results_without_domains(
+            view_ids: list = [],
+            server_ip: str = '') -> None:
+        """ 
+        Static method visualize_results without domains in.
+            - Visualize results not including domains nodes
+            depending on provided list of views. If no view
+            was provided, iterates over all views in db.
+        """
+
+        server_ip = ipaddress.IPv4Address(server_ip)
+        server_db = LoadConfig.create_or_update_server(
+                server_ip, str(server_ip))
+
+        views: list() = []
+        if view_ids:
+            for view_id in view_ids:
+                query = Query(DnsView, session=session).filter(
+                        (DnsView.server_id == server_db.id) &
+                        (DnsView.id == view_id)
+                    )
+                views.append(query.one_or_none())
+        else:
+            views = Query(DnsView, session=session).all()
+
+        result = []
+        header = """<html>
+        <body>
+        <pre class="mermaid">"""
+        result.append( header)
+        result.append("%%{init: { 'theme':'dark', 'maxTextSize' : 999999999999 } }%%")
+        result.append( '\n   flowchart LR')
+        for view in views:
+            # Mermaid graph DNS view
+            view_uid = f'dns_view_{view.id}'
+            view_name = view_uid + f'[{view.name}]'
+            result.append(str(view_name))
+
+            # Forwarded box
+            view_forwarded_uid = f'forwarded_{view_uid}'
+            result.append(view_forwarded_uid)
+    
+            # Arrow
+            result.append( f'{view_uid} --> {view_forwarded_uid}')
+
+            # Get all zones of the view
+            zones = Query(Zone, session).filter(Zone.dns_view_id==view.id).all()
+
+            for zone in zones:
+                f_ips = Query(ZoneIPAddress, session).filter(
+                    (ZoneIPAddress.type == IPType.forwarder) &
+                    (ZoneIPAddress.zone_id==zone.id)
+                    ).all()
+                zone_uid = f'dns_zone_forward_{zone.id}'
+                zone_name = zone_uid + f'[{zone.name}]'
+
+                # result.append(zone_name)
+                # result.append(f'{view_forwarded_uid} --> {zone_uid}')
+                #result.append(f'{view_forwarded_uid} --> {f_ip_uid}')
+                for f_ip in f_ips:
+                    f_ip_uid = f'forwarder_ip_{f_ip.address.replace(".", "_")}'
+                    # result.append( f'{zone_uid} --> {f_ip_uid}')
+                    if f'{view_forwarded_uid} --> {f_ip_uid}' not in result:
+                        result.append(f'{view_forwarded_uid} --> {f_ip_uid}')
+
+        footer = """</pre>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@9/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
+</script>
+</body>
+</html>
+"""
+        result.append(footer)
+        print('\n'.join(result))
+
+        with open('graph.html', 'w') as outf:
+            outf.write('\n'.join(result))
+
 
 if __name__ == "__main__":
     LoadConfig(sys.argv[1], sys.argv[2])
     obj = Renderer(session=session)
-    obj.visualize_results(server_ip=sys.argv[1])
+    obj.visualize_results([1, 2], server_ip=sys.argv[1])
+    print("#" *120)
+    obj.visualize_results_without_domains([1, 2], server_ip=sys.argv[1])
