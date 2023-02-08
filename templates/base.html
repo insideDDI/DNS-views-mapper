@@ -1,0 +1,16 @@
+<html>
+        <body>
+        <pre class="mermaid">
+%%{init: { 'theme':'dark', 'maxTextSize' : 999999999999 } }%%
+
+   flowchart LR
+{% for result in results %}{{ result }}
+{% endfor %}
+</pre>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@9/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
+</script>
+</body>
+</html>
+
