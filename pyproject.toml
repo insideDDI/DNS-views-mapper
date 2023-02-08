@@ -31,7 +31,7 @@ skipsdist=True
 envlist = py310,flake8,pydocstyle,mypy
 
 [testenv]
-app = dns-view-mapper
+app = dns_view_mapper
 setenv = VIRTUAL_ENV={envdir}
 envdir = {toxinidir}/.tox/py3
 deps =
