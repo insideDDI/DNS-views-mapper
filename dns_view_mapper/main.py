@@ -258,11 +258,11 @@ class Renderer:
         """
         Consturctor of Renderer Class
         """
-        from sqlalchemy import create_engine
-        from sqlalchemy.orm import Session
+        #from sqlalchemy import create_engine
+        #from sqlalchemy.orm import Session
 
-        engine = create_engine('sqlite:///database.db')
-        self.session=Session(engine)
+        #engine = create_engine('sqlite:///database.db')
+        self.session = session
         self.server_ip: ipaddress.IPv4Address
         self.server_db: str
 
