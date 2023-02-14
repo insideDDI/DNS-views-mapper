@@ -6,7 +6,8 @@ import logging
 from graph import (
     Graph,
     Edge,
-    Node
+    Node,
+    NodeType
     )
 import logger
 
@@ -20,6 +21,16 @@ class NodeTest(TestCase):
         assert node.id == 'server1'
         assert node.name == 'dns server 1'
         logging.info("Node creation OK")
+
+    def node_test_full(self):
+        """Test node creation."""
+        node = Node(
+            id='node1',
+            name='node 1 label',
+            address=1231231,
+            node_type=NodeType.server
+        )
+        assert node.node_type == NodeType.server
 
 
 class EdgeTest(TestCase):
@@ -41,7 +52,11 @@ class GraphTest(TestCase):
         TestCase.__init__(self, *args, **kwargs)
 
         self.graph = Graph()
-        node = Node(id='node1', name='node 1 label')
+        node = Node(
+            id='node1',
+            name='node 1 label',
+            address=1231231,
+            node_type=NodeType.server)
         self.graph.add_node(node)
 
     def test_graph_init(self):

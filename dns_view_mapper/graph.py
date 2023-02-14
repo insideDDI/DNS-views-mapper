@@ -1,6 +1,25 @@
 """Graph representation of objects."""
 
+from typing import Optional
+from enum import Enum
+
 from pydantic import BaseModel
+
+
+class NodeType(str, Enum):
+    """Node types definitions."""
+
+    server = 'server'
+    zone = 'zone'
+    helper = 'helper'
+
+    def __str__(self) -> str:
+        """Representat as string."""
+        return self.value
+
+    def __repr__(self) -> str:
+        """Representation."""
+        return str(self)
 
 
 class Edge(BaseModel):
@@ -18,6 +37,12 @@ class Node(BaseModel):
 
     name: str
     id: str
+    address: Optional[int]
+    node_type: NodeType = NodeType.server
+
+    def __repr__(self) -> str:
+        """Representation."""
+        return self.name
 
 
 class Renderer:
@@ -39,8 +64,11 @@ class MermaidRenderer(Renderer):
     @staticmethod
     def render_graph(g):
         """Render graph."""
+        rendered = []
         for node in g.nodes:
-            pass
+            r_text = f"{g.id}[]"
+            rendered.append(r_text)
+        return rendered
 
 
 class Graph:
@@ -117,3 +145,7 @@ class Graph:
             Nodes
         """
         return [node for _, node in self.graph.items()]
+
+
+class GraphBuilder:
+    """Build graph from database."""
