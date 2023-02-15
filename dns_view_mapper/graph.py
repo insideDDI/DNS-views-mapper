@@ -256,7 +256,7 @@ class GraphBuilder:
         edge = Edge(
             source=source,
             destination=destination,
-            label='Local view',
+            label=None,
             etype="-->",
             weight=1
         )
