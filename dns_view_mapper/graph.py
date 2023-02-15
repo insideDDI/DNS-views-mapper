@@ -211,7 +211,9 @@ class GraphBuilder:
     def __init__(self) -> None:
         self.db = session
         self.graph = Graph()
-        self.servers = Query(DnsServer, session=self.db).all()
+        self.servers = self.db.scalars(
+            select(DnsServer)
+            ).all()
  
     def add_server(self, server_id):
         """Build graph from database models."""
@@ -228,7 +230,7 @@ class GraphBuilder:
         )
         self.graph.add_node(s_node)
     
-    def add_view(self, view_id):
+    def add_view(self, view_id: int):
         """Add DNS views to graph."""
         view = self.db.get(DnsView, view_id)
         node = Node(
@@ -243,8 +245,120 @@ class GraphBuilder:
             f'dns_server_{view.server_id}',
             node.id)
     
+    def add_server_views(self, server_id: int):
+        query = select(DnsView).filter(
+            DnsView.server_id == server_id
+        )
+        views = self.db.scalars(query).all()
+        for view in views:
+            self.add_view(view.id)
+
+    def add_view_forwarders(self, view_id: int):
+        """Add all forwarders relationships.
+
+        Parameters
+        ----------
+        view_id
+            DNS View Database id.
+        """
+        pass
+
+    def add_zone(self, zone_id: int): 
+        """Add DNS Zone to graph.
+
+        Parameters
+        ----------
+        zone_id
+            DNS Zone Database id.
+        """
+        zone = self.db.get(Zone, zone_id)
+        node = Node(
+            name=zone.name,
+            id=f'dns_zone_{zone_id}',
+            address=[],
+            node_type=NodeType.zone
+        )
+        self.graph.add_node(node)
+        # Add view edge
+        edge = Edge(
+            source=f'dns_view_{zone.dns_view_id}',
+            destination=node.id,
+            etype="-->",
+            weight=1
+        )
+        self.graph.add_edge(edge)
+        
+        if zone.zone_type == ZoneType.forward:
+            # Add forwarder edge
+            for forwarder in zone.forwarders:
+                fwd_addr = forwarder.address.replace(".", "_")
+                self.add_edge(node.id, f"dns_server_{fwd_addr}")
+
+    def add_view_zones(self, view_id: int):
+        """Add all DNS Zones.
+
+        Parameters
+        ----------
+        view_id
+            DNS View Database id.
+        """
+        query = select(Zone).filter(
+            Zone.dns_view_id == view_id
+        )
+        zones = self.db.scalars(query).all()
+        #logging.info(zones)
+        for zone in zones:
+            self.add_zone(zone.id)
+    
+    def add_view_forwarders(self, view_id: int):
+        
+        # TODO: Create method for obj identification
+        view_addr = f"dns_view_{view_id}"
+        # Get all unique fowarder IPs per view
+        # JOIN Servers by their IPs
+        # GROUP BY unique forwarder address
+        query = select(ZoneIPAddress, DnsServer)\
+            .join(
+                IPAddress, 
+                IPAddress.address == ZoneIPAddress.address, 
+                isouter=True)\
+            .join(
+                DnsServer, 
+                DnsServer.id==IPAddress.server_id, 
+                isouter=True)\
+            .filter(
+                (Zone.dns_view_id == view_id) & 
+                (Zone.zone_type == ZoneType.forward) &
+                (ZoneIPAddress.zone_id == Zone.id))\
+            .group_by(ZoneIPAddress.address)
+
+        # Tuples of (ZoneIPAddress, DnsServer)
+        forwarders = self.db.execute(query).all()
+
+        for forwarder, server in forwarders:
+            if server is None:
+                # Option 1 - server does not exist in DB
+                fwd_addr = forwarder.address.replace(".", "_")
+                fwd_id = f"dns_server_{fwd_addr}"
+                fwd_node = Node(
+                    name=f"FWD: {forwarder.address}",
+                    id=fwd_id,
+                    address=[IPv4Address(forwarder.address)]
+                )
+                self.graph.add_node(fwd_node)
+                self.add_edge(view_addr, fwd_id)
+            else:
+                # Forwarder server exists in DB
+                server_id = server.id
+                fwd_addr = f"dns_server_{server_id}"
+                self.add_edge(
+                    source=view_addr, 
+                    destination=fwd_addr
+                )
+                
+
     def add_edge(self, source: str, destination: str):
-        """_summary_
+        """Edge adding helper.
 
         Parameters
         ----------
@@ -264,4 +378,23 @@ class GraphBuilder:
 
 
 if __name__ == "__main__":
+    # Example 1 - minimal graph, DNS views only
     g = GraphBuilder()
+    for server in g.servers:
+        g.add_server(server.id)
+        g.add_server_views(server.id)
+        views = session.scalars(select(DnsView).filter(DnsView.server_id==server.id)).all()
+        for view in views:
+            g.add_view_forwarders(view.id)
+    g.graph.render()
+    g.graph.save('output-min.html')
+    # Example 2 - full graph, DNS views and zones
+    gm = GraphBuilder()
+    for server in gm.servers:
+        gm.add_server(server.id)
+        gm.add_server_views(server.id)
+        views = session.scalars(select(DnsView).filter(DnsView.server_id==server.id)).all()
+        for view in views:
+            gm.add_view_zones(view.id)
+    gm.graph.render()
+    gm.graph.save('output-complete.html')
