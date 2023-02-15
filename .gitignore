@@ -1,2 +1,3 @@
 *.db
 .tox/*
+dns_view_mapper/*.html
