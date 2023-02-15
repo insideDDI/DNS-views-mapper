@@ -19,7 +19,7 @@ class NodeTest(TestCase):
     def test_node_init(self):
         """Test node creation."""
         node = Node(
-            id='server1', 
+            id='server1',
             name='dns server 1',
             address=[])
         assert node.id == 'server1'
@@ -77,7 +77,7 @@ class GraphTest(TestCase):
     def test_nodes_addition(self):
         count = len(self.graph.nodes)
         node = Node(
-            id='123x', 
+            id='123x',
             name='123x',
             address=[IPv4Address('10.0.0.2')])
         self.graph.add_node(node)
