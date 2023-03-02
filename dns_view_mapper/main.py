@@ -1,18 +1,16 @@
 """Map DNS service endpoints relationships to graph."""
-
-import json 
-import sys
+import argparse
+import ipaddress
+import json
 import logging
+import os
+
+from sqlalchemy.orm import Query
 
 import logger
-import ipaddress
-from pydantic import BaseModel
-from sqlalchemy.orm import Query
-import ipaddress
-
 from models import (
     DnsServer,
-    IPAddress, 
+    IPAddress,
     ViewIPAddress,
     DnsView,
     ZoneType,
@@ -31,31 +29,47 @@ class LoadConfig:
     """
 
     def __init__(self, 
-            server_ip: str = '', 
-            file_name: str = ''
+            server_ip: str,
+            server_name: str,
+            file_name: str
             ):
         """
-        Configuration load initializer
+        Configuration load
         """
-        if not server_ip:
-            raise Exception('Server IP address missing, eg. 10.0.2.10')
-        if not file_name:
-            raise Exception('Upload file missing, eg. 10.142.144.25.json')
-        with open(file_name, 'r') as inf:
-            data = inf.read()
-            config = json.loads(data)
+        self.server_ip = server_ip
+        self.file_name = file_name
+        self.server_name = server_name
+        # Attempt to load data from file
+        if not os.path.isfile(file_name):
+            raise FileNotFoundError(f'Not found: {file_name}')
+        else:
+            try:
+                with open(file_name, 'r') as inf:
+                    self.json = inf.read()
+            except Exception as e:
+                msg = f'Error reading {file_name}: e'
+                raise Exception(msg)
+            self.data = json.loads(self.json)
+    def process(self):
+        """ Orchestrate data processing."""
 
-        server_ip = ipaddress.IPv4Address(server_ip)
+        config = self.data
+
+        server_ip = ipaddress.IPv4Address(self.server_ip)
 
         server_db = LoadConfig.create_or_update_server(
-                server_ip, str(server_ip))
+                server_ip, self.server_name)
+
         views = config['views']
+        acls = config['acls']
         for view in views:
             logging.debug(f'Processing DNS View: {view["view_name"]}')
             view_name = view['view_name'].strip('"')
 
             # Get view IP Addresses
-            ips_values = view['match_destinations']['aml']
+            if view.get('match_destinations') is not None:
+                ips_values = view['match_destinations']['aml']
+            else: ips_values = []
 
             destination_ips = []
             for apl in ips_values:
@@ -64,7 +78,7 @@ class LoadConfig:
                     destination_ips.append(apl['ip4_addr'])
                 elif 'acl_name' in apl.keys():
                     # By ACLs
-                    raise ValueError('ACLs not yet supported')
+                    raise ValueError(f'ACLs not yet supported, received {apl}')
 
             logging.debug(f'Destination ips: {destination_ips}')
 
@@ -493,8 +507,13 @@ mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
 
 
 if __name__ == "__main__":
-    LoadConfig(sys.argv[1], sys.argv[2])
-    obj = Renderer(session=session)
-    obj.visualize_results(server_ip=sys.argv[1])
-    print("#" *120)
-    obj.visualize_results_without_domains(server_ip=sys.argv[1])
+    # directory_path = sys.argv[1]
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-file", help="JSON file name with BIND configuration dump")
+    parser.add_argument("-server_ip", help="IP Address of the server")
+    parser.add_argument("-server_name", help="Server DNS name")
+    args = parser.parse_args()
+
+    # files_list = glob.glob(os.path.join(directory_path, '*.json'))
+    config = LoadConfig(args.server_ip, args.server_name, args.file)
+    config.process()
