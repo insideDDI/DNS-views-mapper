@@ -86,5 +86,6 @@ class GraphTest(TestCase):
         assert self.graph.nodes.pop() == node
 
     def test_renderer(self):
+        import os; print(os.path.abspath(os.curdir))
         rendered = self.graph.render()
         logging.info(rendered)
