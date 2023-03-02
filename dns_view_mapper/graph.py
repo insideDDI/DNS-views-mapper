@@ -5,27 +5,22 @@ from enum import Enum
 
 from ipaddress import IPv4Address
 from pydantic import BaseModel
-from sqlalchemy.orm import Query
 from sqlalchemy import select
 from jinja2 import (
-    Template,
     Environment,
     FileSystemLoader
 )
 
 from models import (
     DnsServer,
-    IPAddress, 
-    ViewIPAddress,
+    IPAddress,
     DnsView,
     ZoneType,
     Zone,
     session,
-    IPType,
     ZoneIPAddress
 )
 
-session=session
 
 class NodeType(str, Enum):
     """Node types definitions."""
@@ -83,7 +78,7 @@ class MermaidRenderer(Renderer):
 
     format: str = "mermaid"
     template: str = "mermaid."
-    
+
     @staticmethod
     def render_graph(g):
         """Render graph."""
@@ -91,7 +86,7 @@ class MermaidRenderer(Renderer):
         for node in g.nodes:
             r_text = f"{node.id}[{node.name}]"
             rendered.append(r_text)
-        
+
         edge: Edge
         for edge in g.edges:
             r_items = [edge.source]
@@ -99,11 +94,11 @@ class MermaidRenderer(Renderer):
                 r_items.append(f"-- {edge.label}")
             r_items.append(edge.etype)
             r_items.append(edge.destination)
-            
+
             r_text = " ".join(r_items)
             rendered.append(r_text)
         return MermaidRenderer._text(rendered)
-    
+
     @staticmethod
     def _text(rendered: list[str]):
         """Render list using template.
@@ -191,6 +186,13 @@ class Graph:
         return self.rendered_graph
 
     def save(self, filename: str = "output.html"):
+        """Save output to html file.
+
+        Parameters
+        ----------
+            filename : name of the output file.
+
+        """
         with open(filename, 'w') as outf:
             outf.write(self.rendered_graph)
 
@@ -214,22 +216,22 @@ class GraphBuilder:
         self.servers = self.db.scalars(
             select(DnsServer)
             ).all()
- 
+
     def add_server(self, server_id):
         """Build graph from database models."""
-        
+
         server = self.db.get(DnsServer, server_id)
         if server.ip_addresses:
             ipv4addr = [IPv4Address(ip.address) for ip in server.ip_addresses]
-        
+
         s_node = Node(
-            name=server.name, 
+            name=server.name,
             id=f'dns_server_{server.id}',
             node_type=NodeType.server,
             address=ipv4addr
         )
         self.graph.add_node(s_node)
-    
+
     def add_view(self, view_id: int):
         """Add DNS views to graph."""
         view = self.db.get(DnsView, view_id)
@@ -244,7 +246,7 @@ class GraphBuilder:
         self.add_edge(
             f'dns_server_{view.server_id}',
             node.id)
-    
+
     def add_server_views(self, server_id: int):
         query = select(DnsView).filter(
             DnsView.server_id == server_id
@@ -253,17 +255,7 @@ class GraphBuilder:
         for view in views:
             self.add_view(view.id)
 
-    def add_view_forwarders(self, view_id: int):
-        """Add all forwarders relationships.
-
-        Parameters
-        ----------
-        view_id
-            DNS View Database id.
-        """
-        pass
-
-    def add_zone(self, zone_id: int): 
+    def add_zone(self, zone_id: int):
         """Add DNS Zone to graph.
 
         Parameters
@@ -287,7 +279,7 @@ class GraphBuilder:
             weight=1
         )
         self.graph.add_edge(edge)
-        
+
         if zone.zone_type == ZoneType.forward:
             # Add forwarder edge
             for forwarder in zone.forwarders:
@@ -306,12 +298,19 @@ class GraphBuilder:
             Zone.dns_view_id == view_id
         )
         zones = self.db.scalars(query).all()
-        #logging.info(zones)
+
         for zone in zones:
             self.add_zone(zone.id)
-    
+
     def add_view_forwarders(self, view_id: int):
-        
+        """Map DNS forwarders to view
+
+        Parameters
+        ----------
+            view_id : DNS View id
+
+        """
+
         # TODO: Create method for obj identification
         view_addr = f"dns_view_{view_id}"
         # Get all unique fowarder IPs per view
@@ -319,15 +318,15 @@ class GraphBuilder:
         # GROUP BY unique forwarder address
         query = select(ZoneIPAddress, DnsServer)\
             .join(
-                IPAddress, 
-                IPAddress.address == ZoneIPAddress.address, 
+                IPAddress,
+                IPAddress.address == ZoneIPAddress.address,
                 isouter=True)\
             .join(
-                DnsServer, 
-                DnsServer.id==IPAddress.server_id, 
+                DnsServer,
+                DnsServer.id == IPAddress.server_id,
                 isouter=True)\
             .filter(
-                (Zone.dns_view_id == view_id) & 
+                (Zone.dns_view_id == view_id) &
                 (Zone.zone_type == ZoneType.forward) &
                 (ZoneIPAddress.zone_id == Zone.id))\
             .group_by(ZoneIPAddress.address)
@@ -352,10 +351,9 @@ class GraphBuilder:
                 server_id = server.id
                 fwd_addr = f"dns_server_{server_id}"
                 self.add_edge(
-                    source=view_addr, 
+                    source=view_addr,
                     destination=fwd_addr
                 )
-                
 
     def add_edge(self, source: str, destination: str):
         """Edge adding helper.
@@ -383,7 +381,9 @@ if __name__ == "__main__":
     for server in g.servers:
         g.add_server(server.id)
         g.add_server_views(server.id)
-        views = session.scalars(select(DnsView).filter(DnsView.server_id==server.id)).all()
+        views = session.scalars(
+            select(DnsView).filter(DnsView.server_id == server.id)
+        ).all()
         for view in views:
             g.add_view_forwarders(view.id)
     g.graph.render()
@@ -393,7 +393,9 @@ if __name__ == "__main__":
     for server in gm.servers:
         gm.add_server(server.id)
         gm.add_server_views(server.id)
-        views = session.scalars(select(DnsView).filter(DnsView.server_id==server.id)).all()
+        views = session.scalars(
+            select(DnsView).filter(DnsView.server_id == server.id)
+        ).all()
         for view in views:
             gm.add_view_zones(view.id)
     gm.graph.render()
