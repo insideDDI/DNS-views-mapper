@@ -77,6 +77,22 @@ class ViewIPAddress(Base):
     def __repr__(self):
         return f'IPAddress={self.address}'
 
+
+class ViewNetwork(Base):
+    __tablename__ = 'view_ip_network'
+    __allow_unmapped__ = True
+
+    id = Column(Integer, primary_key=True)
+    address = Column(String)
+    address_type = Column(Enum(IPType))
+    view_id = Column(Integer,ForeignKey('dns_view.id'), nullable=False)
+    view = relationship("DnsView")
+    network_start = Column(Integer)
+    network_end = Column(Integer)
+
+    def __repr__(self):
+        return f'IPAddress={self.address}'
+
 class DnsView(Base):
     __tablename__ = 'dns_view'
     __allow_unmapped__ = True
