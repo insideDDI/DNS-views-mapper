@@ -140,6 +140,28 @@ qa = ["flake8 (==3.8.3)", "mypy (==0.782)"]
 testing = ["Django (<3.1)", "attrs", "colorama", "docopt", "pytest (<7.0.0)"]
 
 [[package]]
+name = "jinja2"
+version = "3.1.2"
+description = "A very fast and expressive template engine."
+category = "main"
+optional = false
+python-versions = ">=3.7"
+
+[package.dependencies]
+MarkupSafe = ">=2.0"
+
+[package.extras]
+i18n = ["Babel (>=2.7)"]
+
+[[package]]
+name = "markupsafe"
+version = "2.1.2"
+description = "Safely add untrusted strings to HTML/XML markup."
+category = "main"
+optional = false
+python-versions = ">=3.7"
+
+[[package]]
 name = "matplotlib-inline"
 version = "0.1.6"
 description = "Inline Matplotlib backend for Jupyter"
@@ -470,7 +492,7 @@ python-versions = "*"
 [metadata]
 lock-version = "1.1"
 python-versions = "^3.10"
-content-hash = "ce564578f2901094366ebe9d40f7023410083c4ff0dce22a473d46ac5c9f5b33"
+content-hash = "ce4f76c3677742f885e50d7d9851793f12605e495f278be814ae9f93eb84a3f2"
 
 [metadata.files]
 appnope = [
@@ -493,6 +515,8 @@ greenlet = []
 ipaddress = []
 ipython = []
 jedi = []
+jinja2 = []
+markupsafe = []
 matplotlib-inline = []
 mccabe = []
 mypy = []
