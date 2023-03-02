@@ -14,6 +14,7 @@ flake8 = "^6.0.0"
 pydocstyle = "^6.3.0"
 mypy = "^1.0.0"
 Jinja2 = "^3.1.2"
+tox = "^4.4.6"
 
 [tool.poetry.dev-dependencies]
 ipython = "^8.9.0"
@@ -29,7 +30,7 @@ legacy_tox_ini = """
 
 [tox]
 skipsdist=True
-envlist = py310,flake8,pydocstyle,mypy
+envlist = py311,flake8,pydocstyle,mypy
 
 [testenv]
 app = dns_view_mapper
