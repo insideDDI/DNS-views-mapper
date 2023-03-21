@@ -5,7 +5,9 @@ import json
 import logging
 import os
 
+from pydantic import BaseModel
 from sqlalchemy.orm import Query
+from typing import Any
 
 import logger
 from models import (
@@ -21,6 +23,20 @@ from models import (
 )
 
 logger.configure()
+
+
+class Acl(BaseModel):
+    """DNS view ACL mapping."""
+
+    name: str
+    network: list[ipaddress.IPv4Address]
+
+class ViewIP(BaseModel):
+    """DNS View IP Address mapping"""
+    destination: list[ipaddress.IPv4Address]
+    client: list[ipaddress.IPv4Address]
+    destination_net: list[ipaddress.IPv4Address]
+    client_net: list[ipaddress.IPv4Address]
 
 
 class LoadConfig:
@@ -50,6 +66,45 @@ class LoadConfig:
                 msg = f'Error reading {file_name}: e'
                 raise Exception(msg)
             self.data = json.loads(self.json)
+
+    def map_view_acl(self, acls: dict[str, Any]) -> dict[str, Acl]:
+        """
+
+        Parameters
+        ----------
+        acl : DNS View ACL returned in bind9parser format
+
+        Returns
+        -------
+        ACL definitions
+        """
+        results: dict[str, Acl] = {}
+        for acl in acls:
+            rec = Acl(name=acl['acl_name'], network=[])
+            for addr in acl['aml_series'][0]['aml']:
+                addr_str = f"{addr['ip4_addr']}/{addr['prefix']}"
+                rec.network.append(ipaddress.IPv4Network(addr_str))
+            results[rec.name] = rec
+        return results
+
+    def map_view_ip_addresses(self, dns_view: dict[str, Any]) -> ViewIP:
+        """
+
+        Parameters
+        ----------
+        dns_view: DNS View dictionary from bind9 parser
+
+        Returns
+        -------
+
+        """
+        if view.get('match_destinations') is not None:
+            ips_values = view['match_destinations']['aml']
+        else:
+            ips_values = []
+
+
+
     def process(self):
         """ Orchestrate data processing."""
 
@@ -61,7 +116,9 @@ class LoadConfig:
                 server_ip, self.server_name)
 
         views = config['views']
-        acls = config['acls']
+        acls = self.map_view_acl(config.get('acl'))
+
+
         for view in views:
             logging.debug(f'Processing DNS View: {view["view_name"]}')
             view_name = view['view_name'].strip('"')
