@@ -64,7 +64,7 @@ class LoadConfig:
                 with open(file_name, 'r') as inf:
                     self.json = inf.read()
             except Exception as e:
-                msg = f'Error reading {file_name}: e'
+                msg = f'Error reading {file_name}: {e}'
                 raise Exception(msg)
             self.data = json.loads(self.json)
 
@@ -87,7 +87,6 @@ class LoadConfig:
                 rec.network.append(ipaddress.IPv4Network(addr_str))
             results[rec.name] = rec
         self.acls = results
-        return results
 
     def view_ip_dict_to_mapping(self, view: dict[str, Any]) -> ViewIP:
         """
@@ -245,7 +244,7 @@ class LoadConfig:
         server_ip = ipaddress.IPv4Address(self.server_ip)
         self.server_db = LoadConfig.create_or_update_server(
                 server_ip, self.server_name)
-        acls = self.map_view_acl(config.get('acl'))
+        self.map_view_acl(config.get('acl'))
 
         for view in config['views']:
             logging.debug(f'Processing DNS View: {view["view_name"]}')
@@ -279,13 +278,11 @@ class LoadConfig:
                 # Create missing servers and IPs based on zone 
                 # parsing results
                 if zone_type == ZoneType.forward:
-                    forwarders: str = []
                     # Get forwarders
                     forwarders_ips = zone['forwarders']['forwarder']
                     for f_ip in forwarders_ips:
                         # Create servers if they don't exists
-                        ipv4_str = f_ip['ip_addr']
-                        forwarder = LoadConfig.update_zone_forwarders(
+                        LoadConfig.update_zone_forwarders(
                                 zone_db.id, f_ip['ip_addr'])
                 elif zone_type == ZoneType.master:
                     pass
@@ -532,15 +529,11 @@ mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
                     (ZoneIPAddress.type == IPType.forwarder) &
                     (ZoneIPAddress.zone_id==zone.id)
                     ).all()
-                zone_uid = f'dns_zone_forward_{zone.id}'
-                zone_name = zone_uid + f'[{zone.name}]'
+                # zone_uid = f'dns_zone_forward_{zone.id}'
 
-                # result.append(zone_name)
-                # result.append(f'{view_forwarded_uid} --> {zone_uid}')
-                #result.append(f'{view_forwarded_uid} --> {f_ip_uid}')
                 for f_ip in f_ips:
                     f_ip_uid = f'forwarder_ip_{f_ip.address.replace(".", "_")}'
-                    # result.append( f'{zone_uid} --> {f_ip_uid}')
+
                     if f'{view_forwarded_uid} --> {f_ip_uid}' not in result:
                         result.append(f'{view_forwarded_uid} --> {f_ip_uid}')
 
