@@ -1,28 +1,20 @@
 """Database models."""
-from typing import Optional
 from enum import Enum as en
+from typing import Optional
 
-from pydantic import BaseModel
 from sqlalchemy import (
-        create_engine,
-        select,
-        Column,
-        Enum,
-        Integer,
-        String,
-        ForeignKey,
-        Table,
-        MetaData
-        )
-from sqlalchemy.orm import (
-        relationship,
-        backref,
-        Session,
-        Mapped,
-        Query
-        )
+    create_engine,
+    Column,
+    Enum,
+    Integer,
+    String,
+    ForeignKey
+)
 from sqlalchemy.ext.declarative import declarative_base
-
+from sqlalchemy.orm import (
+    relationship,
+    Session
+)
 
 engine = create_engine('sqlite:///database.db')
 session=Session(engine)
