@@ -290,8 +290,9 @@ class LoadConfig:
                         forwarder = LoadConfig.update_zone_forwarders(
                                 zone_db.id, f_ip['ip_addr'])
 
-    @staticmethod
+
     def create_or_update_server(
+            self,
             server_ip: ipaddress.IPv4Address,
             name: str):
         """Create or update server in database."""
@@ -312,7 +313,6 @@ class LoadConfig:
             server_db = Query(DnsServer, session=session).filter(
                 DnsServer.name==str(server_ip)).first()
             logging.info(server_db)
-        self.server_db = server_db
         return server_db
 
     @staticmethod
