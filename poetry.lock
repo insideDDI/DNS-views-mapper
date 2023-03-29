@@ -427,6 +427,14 @@ docs = ["furo (>=2022.9.29)", "sphinx-autodoc-typehints (>=1.19.5)", "sphinx (>=
 testing = ["covdefaults (>=2.2.2)", "importlib-metadata (>=5.1)", "pytest-cov (>=4)", "pytest-mock (>=3.10)", "pytest (>=7.2)", "virtualenv (>=20.17)", "wheel (>=0.38.4)"]
 
 [[package]]
+name = "ruff"
+version = "0.0.259"
+description = "An extremely fast Python linter, written in Rust."
+category = "dev"
+optional = false
+python-versions = ">=3.7"
+
+[[package]]
 name = "six"
 version = "1.16.0"
 description = "Python 2 and 3 compatibility utilities"
@@ -609,7 +617,7 @@ python-versions = "*"
 [metadata]
 lock-version = "1.1"
 python-versions = "^3.10"
-content-hash = "81970a42e299099dfa6230d0e39310ee4bf012c794bcf2cd0b141bd83abf5c46"
+content-hash = "aabe3b16733fca7747fbac456e3fef7e2a63d4c08875e74e8ab68d8bd8e0f7ec"
 
 [metadata.files]
 appnope = [
@@ -676,6 +684,7 @@ pydocstyle = []
 pyflakes = []
 pygments = []
 pyproject-api = []
+ruff = []
 six = []
 snowballstemmer = [
     {file = "snowballstemmer-2.2.0-py2.py3-none-any.whl", hash = "sha256:c8e1716e83cc398ae16824e5572ae04e0d9fc2c6b985fb0f900f5f0c96ecba1a"},
