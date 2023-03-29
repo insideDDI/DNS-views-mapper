@@ -14,6 +14,7 @@ from models import (
     DnsServer,
     IPAddress,
     ViewIPAddress,
+    ViewNetwork,
     DnsView,
     ZoneType,
     Zone,
@@ -43,7 +44,7 @@ class LoadConfig:
     """
     Class LoadConfig to load configuration
     """
-
+    self.acls: dict[str, Acl]
     def __init__(self, 
             server_ip: str,
             server_name: str,
@@ -85,14 +86,15 @@ class LoadConfig:
                 addr_str = f"{addr['ip4_addr']}/{addr['prefix']}"
                 rec.network.append(ipaddress.IPv4Network(addr_str))
             results[rec.name] = rec
+        self.acls = results
         return results
 
-    def map_view_ip_addresses(self, dns_view: dict[str, Any]) -> ViewIP:
+    def map_view_ip_addresses(self, view: dict[str, Any]) -> ViewIP:
         """
 
         Parameters
         ----------
-        dns_view: DNS View dictionary from bind9 parser
+        view: DNS View dictionary from bind9 parser
 
         Returns
         -------
@@ -113,7 +115,7 @@ class LoadConfig:
                 )
             elif 'acl_name' in apl.keys():
                 # By ACLs - get ACL by name
-                acl = acls.get(apl['acl_name'])
+                acl = self.acls.get(apl['acl_name'])
                 view_ip_mapping.destination_net += acl.network
         return view_ip_mapping
 
@@ -148,10 +150,90 @@ class LoadConfig:
         view_id = view_db.id
         return view_id
 
-    def view_map_ip_addresses(self, view_ip: ViewIP):
-        # TODO: complete function
-        pass
+    def view_map_ip_addresses(self, view_id: int, view_ip: ViewIP):
+        # Destination IPs
+        for ipv4 in view_ip.destination:
+            # Check if IP Exists in database:
+            query = Query(ViewIPAddress, session=session).filter(
+                ViewIPAddress.view_id == view_id,
+                ViewIPAddress.address_type == IPType.destination,
+                ViewIPAddress.address == str(ipv4)
+            )
+            ip_db = query.one_or_none()
+            if not ip_db:
+                view_ip_db = ViewIPAddress(
+                    view_id=view_id,
+                    address_type=IPType.destination,
+                    address=str(ipv4)
+                )
+                logging.info(f'Adding destination IP: {view_ip_db}')
+                session.add(view_ip_db)
+                session.commit()
+                ip_db = view_ip_db
+            logging.debug(ip_db)
 
+        # Client IP s
+        for ipv4 in view_ip.client:
+            # Check if IP Exists in database:
+            query = Query(ViewIPAddress, session=session).filter(
+                ViewIPAddress.view_id == view_id,
+                ViewIPAddress.address_type == IPType.client,
+                ViewIPAddress.address == str(ipv4)
+            )
+            ip_db = query.one_or_none()
+            if not ip_db:
+                view_ip_db = ViewIPAddress(
+                    view_id=view_id,
+                    address_type=IPType.client,
+                    address=str(ipv4)
+                )
+                logging.info(f'Adding client IP: {view_ip_db}')
+                session.add(view_ip_db)
+                session.commit()
+                ip_db = view_ip_db
+            logging.debug(ip_db)
+
+        # Destination networks
+        for ipv4 in view_ip.destination_net:
+            # Check if IP Exists in database:
+            query = Query(ViewIPNetwork, session=session).filter(
+                ViewIPNetwork.view_id == view_id,
+                ViewIPNetwork.address_type == IPType.destination,
+                ViewIPNetwork.address == str(ipv4)
+            )
+            ip_db = query.one_or_none()
+            if not ip_db:
+                view_ip_db = ViewIPNetwork(
+                    view_id=view_id,
+                    address_type=IPType.destination,
+                    address=str(ipv4)
+                )
+                logging.info(f'Adding destination Network: {view_ip_db}')
+                session.add(view_ip_db)
+                session.commit()
+                ip_db = view_ip_db
+            logging.debug(ip_db)
+
+        # Client networks
+        for ipv4 in view_ip.client_net:
+            # Check if IP Exists in database:
+            query = Query(ViewIPNetwork, session=session).filter(
+                ViewIPNetwork.view_id == view_id,
+                ViewIPNetwork.address_type == IPType.client,
+                ViewIPNetwork.address == str(ipv4)
+            )
+            ip_db = query.one_or_none()
+            if not ip_db:
+                view_ip_db = ViewIPNetwork(
+                    view_id=view_id,
+                    address_type=IPType.client,
+                    address=str(ipv4)
+                )
+                logging.info(f'Adding client Network: {view_ip_db}')
+                session.add(view_ip_db)
+                session.commit()
+                ip_db = view_ip_db
+            logging.debug(ip_db)
     def process(self):
         """ Orchestrate data processing."""
 
@@ -174,28 +256,8 @@ class LoadConfig:
 
             # Map IP Addresses to DNS View in database
             # TODO: replace destination_ips with view_ip class
+            self.view_map_ip_addresses(view_id, view_ip)
 
-            for address_str in destination_ips:
-                ipv4 = ipaddress.IPv4Address(address_str)
-
-                # Check if IP Exists in database: 
-                query = Query(ViewIPAddress, session=session).filter(
-                    ViewIPAddress.view_id == view_id, 
-                    ViewIPAddress.address_type == IPType.destination,
-                    ViewIPAddress.address == str(ipv4)
-                )
-                ip_db = query.one_or_none()
-                if not ip_db:
-                    view_ip = ViewIPAddress(
-                    view_id = view_id, 
-                    address_type=IPType.destination,
-                    address=str(ipv4)
-                    )
-                    logging.info(f'Adding IP: {view_ip}')
-                    session.add(view_ip)
-                    session.commit()
-                    ip_db = view_ip
-                logging.debug(ip_db)
 
             # Process DNS zones per view
             view_zones = view['zones']
