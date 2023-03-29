@@ -22,12 +22,16 @@ session=Session(engine)
 Base = declarative_base()
 
 class IPType(en):
+    """DNS View IP Address types mapping."""
+
     server = 'server',
     destination = 'destination'
     client = 'client'
     forwarder = 'forwarder'
 
 class DnsServer(Base):
+    """DNS Server database representaition."""
+
     __tablename__ = 'dns_server'
     __allow_unmapped__ = True
 
@@ -35,16 +39,16 @@ class DnsServer(Base):
     name = Column(String)
     ip_addresses = relationship(
             "IPAddress", back_populates="server", cascade="all, delete-orphan")
-
     dns_views: Optional["DnsView"] = relationship('DnsView')
-
-    # dns_zones: Optional["Zone"] = relationship("Zone")
     
     def __repr__(self):
+        """Represent."""
         addresses = ",".join([ipa.address for ipa in self.ip_addresses])
         return f'DnsServer name={self.name}, addresses=[{addresses}]'
 
 class IPAddress(Base):
+    """DNS Server IP Address mapping."""
+
     __tablename__ = 'ip_address'
     __allow_unmapped__ = True
 
@@ -54,9 +58,12 @@ class IPAddress(Base):
     server = relationship("DnsServer", back_populates='ip_addresses')
 
     def __repr__(self):
+        """Represent."""
         return f'IPAddress={self.address}'
 
 class ViewIPAddress(Base):
+    """DNS View IP Address mapping."""
+
     __tablename__ = 'view_ip_address'
     __allow_unmapped__ = True
 
@@ -67,10 +74,13 @@ class ViewIPAddress(Base):
     view = relationship("DnsView")
 
     def __repr__(self):
+        """Represent."""
         return f'IPAddress={self.address}'
 
 
 class ViewNetwork(Base):
+    """DNS View IP Network mapping."""
+
     __tablename__ = 'view_ip_network'
     __allow_unmapped__ = True
 
@@ -83,9 +93,12 @@ class ViewNetwork(Base):
     network_end = Column(Integer)
 
     def __repr__(self):
+        """Represent."""
         return f'IPAddress={self.address}'
 
 class DnsView(Base):
+    """DNS View database representation."""
+
     __tablename__ = 'dns_view'
     __allow_unmapped__ = True
 
@@ -96,15 +109,20 @@ class DnsView(Base):
     zones = relationship("Zone", back_populates="dns_view")
 
     def __repr__(self):
+        """Represent."""
         return f'DnsView: name={self.name}, server_id={self.server_id}'
 
 class ZoneType(en):
+    """DNS Zone types."""
+
     master = 'master'
     slave = 'slave'
     forward = 'forward'
     hint = 'hint'
 
 class ZoneIPAddress(Base):
+    """DNS Zone server IP Addresses mapping."""
+
     __tablename__ = 'zone_ip_address'
     id = Column(Integer, primary_key=True)
     address = Column(String)
@@ -112,10 +130,13 @@ class ZoneIPAddress(Base):
     type = Column(Enum(IPType))
 
     def __repr__(self):
+        """Represent."""
         return f'IPAddress={self.address}'
 
 
 class Zone(Base):
+    """DNS Zone database representation."""
+
     __tablename__ = 'zone'
     __allow_unmapped__ = True
 
@@ -129,6 +150,7 @@ class Zone(Base):
     name = Column(String)
 
     def __repr__(self) -> str:
+        """Represent."""
         return f'Zone {self.zone_type.value} {self.name}'
 
 Base.metadata.create_all(engine)

@@ -33,7 +33,8 @@ class Acl(BaseModel):
     network: list[ipaddress.IPv4Network]
 
 class ViewIP(BaseModel):
-    """DNS View IP Address mapping"""
+    """DNS View IP Address mapping."""
+
     destination: list[ipaddress.IPv4Address] = []
     client: list[ipaddress.IPv4Address] = []
     destination_net: list[ipaddress.IPv4Network] = []
@@ -41,18 +42,15 @@ class ViewIP(BaseModel):
 
 
 class LoadConfig:
-    """
-    Class LoadConfig to load configuration
-    """
+    """Class LoadConfig to load configuration into database."""
+
     acls: dict[str, Acl]
     def __init__(self, 
             server_ip: str,
             server_name: str,
             file_name: str
             ):
-        """
-        Configuration load
-        """
+        """Load configuration from file for specified servers."""
         self.server_ip = server_ip
         self.file_name = file_name
         self.server_name = server_name
@@ -69,11 +67,11 @@ class LoadConfig:
             self.data = json.loads(self.json)
 
     def map_view_acl(self, acls: list[dict[str, Any]]) -> dict[str, Acl]:
-        """
+        """Convert ACL dictionary to object representation.
 
         Parameters
         ----------
-        acls : DNS View ACLs returned in bind9parser format
+        acls: DNS View ACLs returned in bind 9 parser format
 
         Returns
         -------
@@ -89,7 +87,7 @@ class LoadConfig:
         self.acls = results
 
     def view_ip_dict_to_mapping(self, view: dict[str, Any]) -> ViewIP:
-        """
+        """Map DNS View IP Addresses lists to object representation.
 
         Parameters
         ----------
@@ -119,7 +117,7 @@ class LoadConfig:
         return view_ip_mapping
 
     def view_add_or_update(self, view):
-        """
+        """Add view to database if it does not exists.
 
         Parameters
         ----------
@@ -150,6 +148,7 @@ class LoadConfig:
         return view_id
 
     def view_map_ip_addresses(self, view_id: int, view_ip: ViewIP):
+        """Map DNS view IP Addresses from address lists and ACLs."""
         # Destination IPs
         for ipv4 in view_ip.destination:
             # Check if IP Exists in database:
@@ -238,8 +237,7 @@ class LoadConfig:
                 ip_db = view_ip_db
             logging.debug(ip_db)
     def process(self):
-        """ Orchestrate data processing."""
-
+        """Orchestrate data processing."""
         config = self.data
         server_ip = ipaddress.IPv4Address(self.server_ip)
         self.server_db = LoadConfig.create_or_update_server(
@@ -298,8 +296,7 @@ class LoadConfig:
             server_ip: ipaddress.IPv4Address,
             name: str):
         """Create or update server in database."""
-
-        # Search for server by IP 
+        # Search for server by IP
         server_db = Query(DnsServer, session=session).filter(
             DnsServer.name==name).first()
         logging.info(f'Server in db: {server_db}')
@@ -344,7 +341,6 @@ class LoadConfig:
     @staticmethod
     def update_zone_forwarders(zone_id: int, forwarder_ip: str):
         """For given zone_id, add forwarder IPs."""
-
         # zone_db = Query(Zone, session=session).get(zone_id)
         f_ip_db = Query(ZoneIPAddress, session=session).filter(
             (ZoneIPAddress.zone_id == zone_id) &
@@ -366,26 +362,25 @@ class LoadConfig:
 
 
 class Renderer:
-    """
-    Class Renderer - renders graph per DNS view
-    """
+    """Class Renderer - renders graph per DNS view."""
 
     def __init__(self, 
             session: session) -> None:
-        """
-        Consturctor of Renderer Class
-        """
+        """Instantiate Renderer."""
         self.session = session
 
 
     @staticmethod
     def visualize_results(
             view_ids: list = [],
-            server_ip: str = '') -> None:
-        """ 
-        Static method visualize_results - Visualize results
-            depending on provided list of views. If no view
+            server_ip: str = ''):
+        """Visualize results depending on provided list of views. If no view
             was provided, iterates over all views in db.
+
+        Parameters
+        ----------
+        view_ids: DNS View database identifiers
+        server_ip: IP Address of the DNS server
         """
 
         server_ip = ipaddress.IPv4Address(server_ip)
