@@ -41,7 +41,7 @@ class ViewIP(BaseModel):
     client_net: list[ipaddress.IPv4Network] = []
 
 
-class LoadConfig:
+class ConfigLoader:
     """Class LoadConfig to load configuration into database."""
 
     acls: dict[str, Acl]
@@ -240,7 +240,7 @@ class LoadConfig:
         """Orchestrate data processing."""
         config = self.data
         server_ip = ipaddress.IPv4Address(self.server_ip)
-        self.server_db = LoadConfig.create_or_update_server(
+        self.server_db = ConfigLoader.create_or_update_server(
                 server_ip, self.server_name)
         self.map_view_acl(config.get('acl'))
 
@@ -268,7 +268,7 @@ class LoadConfig:
                     raise ValueError(msg)
                 
                 # Create zone if it does not exist
-                zone_db = LoadConfig.create_or_update_zone(
+                zone_db = ConfigLoader.create_or_update_zone(
                     zone_name, 
                     zone_type, 
                     view_id)
@@ -280,7 +280,7 @@ class LoadConfig:
                     forwarders_ips = zone['forwarders']['forwarder']
                     for f_ip in forwarders_ips:
                         # Create servers if they don't exists
-                        LoadConfig.update_zone_forwarders(
+                        ConfigLoader.update_zone_forwarders(
                                 zone_db.id, f_ip['ip_addr'])
                 elif zone_type == ZoneType.master:
                     pass
@@ -361,195 +361,6 @@ class LoadConfig:
         return f_ip_db
 
 
-class Renderer:
-    """Class Renderer - renders graph per DNS view."""
-
-    def __init__(self, 
-            session: session) -> None:
-        """Instantiate Renderer."""
-        self.session = session
-
-
-    @staticmethod
-    def visualize_results(
-            view_ids: list = [],
-            server_ip: str = ''):
-        """Visualize results depending on provided list of views.
-
-        If no view provided, iterates over all views in db.
-
-        Parameters
-        ----------
-        view_ids: DNS View database identifiers
-        server_ip: IP Address of the DNS server
-        """
-        server_ip = ipaddress.IPv4Address(server_ip)
-        server_db = LoadConfig.create_or_update_server(
-                server_ip, str(server_ip))
-
-        views: list() = []
-        if view_ids:
-            for view_id in view_ids:
-                query = Query(DnsView, session=session).filter(
-                        (DnsView.server_id == server_db.id) &
-                        (DnsView.id == view_id)
-                    )
-                views.append(query.one_or_none())
-        else:
-            views = Query(DnsView, session=session).all()
-
-        result = []
-        header = """<html>
-        <body>
-        <pre class="mermaid">"""
-        result.append( header)
-        result.append("%%{init: { 'theme':'dark', 'maxTextSize' : 999999999999 } }%%")
-        result.append( '\n   flowchart LR')
-
-        # Add servers to view
-        servers = Query(DnsServer, session=session).all()
-        for server in servers:
-            result.append(f'dns_server_{server.id}[{server.name}]')
-
-
-        for view in views:
-            # Mermaid graph DNS view
-            view_uid = f'dns_view_{view.id}'
-            view_name = view_uid + f'[{view.name}]'
-            result.append( str(view_name))
-            result.append(f'dns_server_{view.server_id} --> {view_uid}')
-
-            # Forwarded box
-            view_forwarded_uid = f'forwarded_{view_uid}'
-            result.append( view_forwarded_uid)
-
-            # Authoritative zones node
-            view_authoritative_uid = f'authoritative_{view_uid}'
-            result.append(view_authoritative_uid)
-    
-            # Arrow
-            result.append( f'{view_uid} --> {view_forwarded_uid}')
-            result.append( f'{view_uid} --> {view_authoritative_uid}')
-
-            # Get all zones of the view
-            zones_f = Query(Zone, session).filter(
-                (Zone.dns_view_id==view.id) &
-                (Zone.zone_type == ZoneType.forward)
-                ).all()
-            for zone in zones_f:
-                f_ips = Query(ZoneIPAddress, session).filter(
-                    (ZoneIPAddress.type == IPType.forwarder) &
-                    (ZoneIPAddress.zone_id==zone.id)
-                    ).all()
-                zone_uid = f'dns_zone_forward_{zone.id}'
-                zone_name = zone_uid + f'[{zone.name}]'
-
-                result.append( zone_name)
-                result.append( f'{view_forwarded_uid} --> {zone_uid}')
-                for f_ip in f_ips:
-                    f_ip_uid = f'forwarder_ip_{f_ip.address.replace(".", "_")}'
-                    result.append( f'{zone_uid} --> {f_ip_uid}')
-
-
-        footer = """</pre>
-<script type="module">
-import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@9/dist/mermaid.esm.min.mjs';
-mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
-</script>
-</body>
-</html>
-"""
-        result.append(footer)
-        print('\n'.join(result))
-
-        with open('graph.html', 'w') as outf:
-            outf.write('\n'.join(result))
-
-    @staticmethod
-    def visualize_results_without_domains(
-            view_ids: list = [],
-            server_ip: str = ''):
-        """Visualize results not including domains nodes.
-
-        Depending on provided list of views. If no view
-        was provided, iterates over all views in db.
-
-        Parameters
-        ----------
-        view_ids: Database IDs of DNS Views
-        server_ip: IP Address of the server
-        """
-        server_ip = ipaddress.IPv4Address(server_ip)
-        server_db = LoadConfig.create_or_update_server(
-                server_ip, str(server_ip))
-
-        views: list() = []
-        if view_ids:
-            for view_id in view_ids:
-                query = Query(DnsView, session=session).filter(
-                        (DnsView.server_id == server_db.id) &
-                        (DnsView.id == view_id)
-                    )
-                views.append(query.one_or_none())
-        else:
-            views = Query(DnsView, session=session).all()
-
-        result = []
-        header = """<html>
-        <body>
-        <pre class="mermaid">"""
-        result.append( header)
-        result.append("%%{init: { 'theme':'dark', 'maxTextSize' : 999999999999 } }%%")
-        result.append( '\n   flowchart LR')
-        # Add servers to view
-        servers = Query(DnsServer, session=session).all()
-        for server in servers:
-            result.append(f'dns_server_{server.id}[{server.name}]')
-
-        for view in views:
-            # Mermaid graph DNS view
-            view_uid = f'dns_view_{view.id}'
-            view_name = view_uid + f'[{view.name}]'
-            result.append(str(view_name))
-            result.append(f'dns_server_{view.server_id} --> {view_uid}')
-            # Forwarded box
-            view_forwarded_uid = f'forwarded_{view_uid}'
-            result.append(view_forwarded_uid)
-    
-            # Arrow
-            result.append( f'{view_uid} --> {view_forwarded_uid}')
-
-            # Get all zones of the view
-            zones = Query(Zone, session).filter(Zone.dns_view_id==view.id).all()
-
-            for zone in zones:
-                f_ips = Query(ZoneIPAddress, session).filter(
-                    (ZoneIPAddress.type == IPType.forwarder) &
-                    (ZoneIPAddress.zone_id==zone.id)
-                    ).all()
-                # zone_uid = f'dns_zone_forward_{zone.id}'
-
-                for f_ip in f_ips:
-                    f_ip_uid = f'forwarder_ip_{f_ip.address.replace(".", "_")}'
-
-                    if f'{view_forwarded_uid} --> {f_ip_uid}' not in result:
-                        result.append(f'{view_forwarded_uid} --> {f_ip_uid}')
-
-        footer = """</pre>
-<script type="module">
-import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@9/dist/mermaid.esm.min.mjs';
-mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
-</script>
-</body>
-</html>
-"""
-        result.append(footer)
-        print('\n'.join(result))
-
-        with open('graph-min.html', 'w') as outf:
-            outf.write('\n'.join(result))
-
-
 if __name__ == "__main__":
     # directory_path = sys.argv[1]
     parser = argparse.ArgumentParser()
@@ -559,5 +370,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     # files_list = glob.glob(os.path.join(directory_path, '*.json'))
-    config = LoadConfig(args.server_ip, args.server_name, args.file)
+    config = ConfigLoader(args.server_ip, args.server_name, args.file)
     config.process()
