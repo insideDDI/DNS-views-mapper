@@ -36,8 +36,8 @@ class ViewIP(BaseModel):
     """DNS View IP Address mapping"""
     destination: list[ipaddress.IPv4Address] = []
     client: list[ipaddress.IPv4Address] = []
-    destination_net: list[ipaddress.IPv4Address] = []
-    client_net: list[ipaddress.IPv4Address] = []
+    destination_net: list[ipaddress.IPv4Network] = []
+    client_net: list[ipaddress.IPv4Network] = []
 
 
 class LoadConfig:
@@ -196,17 +196,19 @@ class LoadConfig:
         # Destination networks
         for ipv4 in view_ip.destination_net:
             # Check if IP Exists in database:
-            query = Query(ViewIPNetwork, session=session).filter(
-                ViewIPNetwork.view_id == view_id,
-                ViewIPNetwork.address_type == IPType.destination,
-                ViewIPNetwork.address == str(ipv4)
+            query = Query(ViewNetwork, session=session).filter(
+                ViewNetwork.view_id == view_id,
+                ViewNetwork.address_type == IPType.destination,
+                ViewNetwork.address == str(ipv4)
             )
             ip_db = query.one_or_none()
             if not ip_db:
-                view_ip_db = ViewIPNetwork(
+                view_ip_db = ViewNetwork(
                     view_id=view_id,
                     address_type=IPType.destination,
-                    address=str(ipv4)
+                    address=str(ipv4),
+                    network_start=int(ipv4.network_address),
+                    network_end=int(ipv4.broadcast_address)
                 )
                 logging.info(f'Adding destination Network: {view_ip_db}')
                 session.add(view_ip_db)
@@ -217,17 +219,19 @@ class LoadConfig:
         # Client networks
         for ipv4 in view_ip.client_net:
             # Check if IP Exists in database:
-            query = Query(ViewIPNetwork, session=session).filter(
-                ViewIPNetwork.view_id == view_id,
-                ViewIPNetwork.address_type == IPType.client,
-                ViewIPNetwork.address == str(ipv4)
+            query = Query(ViewNetwork, session=session).filter(
+                ViewNetwork.view_id == view_id,
+                ViewNetwork.address_type == IPType.client,
+                ViewNetwork.address == str(ipv4)
             )
             ip_db = query.one_or_none()
             if not ip_db:
-                view_ip_db = ViewIPNetwork(
+                view_ip_db = ViewNetwork(
                     view_id=view_id,
                     address_type=IPType.client,
-                    address=str(ipv4)
+                    address=str(ipv4),
+                    network_start=int(ipv4.network_address),
+                    network_end=int(ipv4.broadcast_address)
                 )
                 logging.info(f'Adding client Network: {view_ip_db}')
                 session.add(view_ip_db)
@@ -290,9 +294,8 @@ class LoadConfig:
                         forwarder = LoadConfig.update_zone_forwarders(
                                 zone_db.id, f_ip['ip_addr'])
 
-
+    @staticmethod
     def create_or_update_server(
-            self,
             server_ip: ipaddress.IPv4Address,
             name: str):
         """Create or update server in database."""
