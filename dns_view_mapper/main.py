@@ -44,7 +44,7 @@ class LoadConfig:
     """
     Class LoadConfig to load configuration
     """
-    self.acls: dict[str, Acl]
+    acls: dict[str, Acl]
     def __init__(self, 
             server_ip: str,
             server_name: str,
@@ -133,14 +133,14 @@ class LoadConfig:
         view_name = view['view_name'].strip('"')
         # Check if the view exists in database
         query = Query(DnsView, session=session).filter(
-            (DnsView.server_id == server_db.id) &
+            (DnsView.server_id == self.server_db.id) &
             (DnsView.name == view_name)
         )
         view_db = query.one_or_none()
         if not view_db:
             view_db = DnsView(
                 name=view_name,
-                server_id=server_db.id)
+                server_id=self.server_db.id)
             session.add(view_db)
             session.commit()
             logging.info(f'Added DNS View: {view_db}')
@@ -241,7 +241,7 @@ class LoadConfig:
 
         server_ip = ipaddress.IPv4Address(self.server_ip)
 
-        server_db = LoadConfig.create_or_update_server(
+        self.server_db = LoadConfig.create_or_update_server(
                 server_ip, self.server_name)
 
         views = config['views']
@@ -312,6 +312,7 @@ class LoadConfig:
             server_db = Query(DnsServer, session=session).filter(
                 DnsServer.name==str(server_ip)).first()
             logging.info(server_db)
+        self.server_db = server_db
         return server_db
 
     @staticmethod
@@ -360,95 +361,6 @@ class LoadConfig:
         else:
             logging.info(f'Found forwarder IP: {f_ip_db}')
         return f_ip_db
-
-
-# with open(sys.argv[2], 'r') as inf:
-#     data = inf.read()
-#     config = json.loads(data)
-# 
-# server_ip = ipaddress.IPv4Address(sys.argv[1])
-# 
-# server_db = create_or_update_server(server_ip, str(server_ip))
-# views = config['views']
-# for view in views:
-#     logging.debug(f'Processing DNS View: {view["view_name"]}')
-#     view_name = view['view_name'].strip('"')
-# 
-#     # Get view IP Addresses
-#     ips_values = view['match_destinations']['aml']
-#     destination_ips = [s['ip4_addr'] for s in ips_values]
-#     logging.debug(f'Destination ips: {destination_ips}')
-# 
-#     # Check if the view exists in database
-#     query = Query(DnsView, session=session).filter(
-#         (DnsView.server_id == server_db.id) &
-#         (DnsView.name == view_name)
-#     )
-#     view_db = query.one_or_none()
-#     if not view_db:
-#         view_db = DnsView(
-#             name=view_name, 
-#             server_id = server_db.id)
-#         session.add(view_db)
-#         session.commit()
-#         logging.info(f'Added DNS View: {view_db}')
-#     else: 
-#         logging.debug(f'Found DNS Vew: {view_db}')
-# 
-#     # Map IP Addresses to DNS View in database
-#     view_id = view_db.id
-# 
-#     for address_str in destination_ips:
-#         ipv4 = ipaddress.IPv4Address(address_str)
-# 
-#         # Check if IP Exists in database: 
-#         query = Query(ViewIPAddress, session=session).filter(
-#             ViewIPAddress.view_id == view_id, 
-#             ViewIPAddress.address_type==IPType.destination,
-#             ViewIPAddress.address==str(ipv4)
-#         )
-#         ip_db = query.one_or_none()
-#         if not ip_db:
-#             view_ip = ViewIPAddress(
-#             view_id = view_id, 
-#             address_type=IPType.destination,
-#             address=str(ipv4)
-#             )
-#             logging.info(f'Adding IP: {view_ip}')
-#             session.add(view_ip)
-#             session.commit()
-#             ip_db = view_ip
-#         logging.debug(ip_db)
-# 
-#     # Process DNS zones per view
-#     view_zones = view['zones']
-#     for zone in view_zones:
-#         zone_name = zone['zone_name']
-#         zone_type_str = zone['type']
-#         try: 
-#             zone_type = getattr(ZoneType, zone_type_str)
-#         except Exception as e:
-#             msg = f'Undefined zone type: {zone_type_str} returned error {e}'\
-#                   f', zone data: {zone}'
-#             logging.error(msg)
-#             raise ValueError(msg)
-#         
-#         # Create zone if it does not exist
-#         zone_db = create_or_update_zone(
-#             zone_name, 
-#             zone_type, 
-#             view_id)
-#         # Each zone contains information on servers
-#         # Create missing servers and IPs based on zone 
-#         # parsing results
-#         if zone_type == ZoneType.forward:
-#             forwarders: str = []
-#             # Get forwarders
-#             forwarders_ips = zone['forwarders']['forwarder']
-#             for f_ip in forwarders_ips:
-#                 # Create servers if they don't exists
-#                 ipv4_str = f_ip['ip_addr']
-#                 forwarder = update_zone_forwarders(zone_db.id, f_ip['ip_addr'])
 
 
 class Renderer:
