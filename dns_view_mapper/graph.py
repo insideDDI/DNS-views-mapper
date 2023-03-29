@@ -211,6 +211,7 @@ class GraphBuilder:
     """Build graph from database."""
 
     def __init__(self) -> None:
+        """Instantiate the object."""
         self.db = session
         self.graph = Graph()
         self.servers = self.db.scalars(
@@ -219,7 +220,6 @@ class GraphBuilder:
 
     def add_server(self, server_id):
         """Build graph from database models."""
-
         server = self.db.get(DnsServer, server_id)
         if server.ip_addresses:
             ipv4addr = [IPv4Address(ip.address) for ip in server.ip_addresses]
@@ -248,6 +248,12 @@ class GraphBuilder:
             node.id)
 
     def add_server_views(self, server_id: int):
+        """Map DNS view to server.
+
+        Parameters
+        ----------
+        server_id
+        """
         query = select(DnsView).filter(
             DnsView.server_id == server_id
         )
@@ -303,11 +309,11 @@ class GraphBuilder:
             self.add_zone(zone.id)
 
     def add_view_forwarders(self, view_id: int):
-        """Map DNS forwarders to view
+        """Map DNS forwarders to view.
 
         Parameters
         ----------
-            view_id : DNS View id
+        view_id: DNS View id
 
         """
 

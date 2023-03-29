@@ -374,15 +374,15 @@ class Renderer:
     def visualize_results(
             view_ids: list = [],
             server_ip: str = ''):
-        """Visualize results depending on provided list of views. If no view
-            was provided, iterates over all views in db.
+        """Visualize results depending on provided list of views.
+
+        If no view provided, iterates over all views in db.
 
         Parameters
         ----------
         view_ids: DNS View database identifiers
         server_ip: IP Address of the DNS server
         """
-
         server_ip = ipaddress.IPv4Address(server_ip)
         server_db = LoadConfig.create_or_update_server(
                 server_ip, str(server_ip))
@@ -468,14 +468,17 @@ mermaid.initialize({ startOnLoad: true, maxTextSize: 5e8 });
     @staticmethod
     def visualize_results_without_domains(
             view_ids: list = [],
-            server_ip: str = '') -> None:
-        """ 
-        Static method visualize_results without domains in.
-            - Visualize results not including domains nodes
-            depending on provided list of views. If no view
-            was provided, iterates over all views in db.
-        """
+            server_ip: str = ''):
+        """Visualize results not including domains nodes.
 
+        Depending on provided list of views. If no view
+        was provided, iterates over all views in db.
+
+        Parameters
+        ----------
+        view_ids: Database IDs of DNS Views
+        server_ip: IP Address of the server
+        """
         server_ip = ipaddress.IPv4Address(server_ip)
         server_db = LoadConfig.create_or_update_server(
                 server_ip, str(server_ip))
