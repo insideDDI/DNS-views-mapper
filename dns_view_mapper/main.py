@@ -29,14 +29,14 @@ class Acl(BaseModel):
     """DNS view ACL mapping."""
 
     name: str
-    network: list[ipaddress.IPv4Address]
+    network: list[ipaddress.IPv4Network]
 
 class ViewIP(BaseModel):
     """DNS View IP Address mapping"""
-    destination: list[ipaddress.IPv4Address]
-    client: list[ipaddress.IPv4Address]
-    destination_net: list[ipaddress.IPv4Address]
-    client_net: list[ipaddress.IPv4Address]
+    destination: list[ipaddress.IPv4Address] = []
+    client: list[ipaddress.IPv4Address] = []
+    destination_net: list[ipaddress.IPv4Address] = []
+    client_net: list[ipaddress.IPv4Address] = []
 
 
 class LoadConfig:
@@ -67,12 +67,12 @@ class LoadConfig:
                 raise Exception(msg)
             self.data = json.loads(self.json)
 
-    def map_view_acl(self, acls: dict[str, Any]) -> dict[str, Acl]:
+    def map_view_acl(self, acls: list[dict[str, Any]]) -> dict[str, Acl]:
         """
 
         Parameters
         ----------
-        acl : DNS View ACL returned in bind9parser format
+        acls : DNS View ACLs returned in bind9parser format
 
         Returns
         -------
@@ -96,15 +96,57 @@ class LoadConfig:
 
         Returns
         -------
-
+        DNS View IP Mappings with ACLs resolved
         """
+        view_ip_mapping = ViewIP()
+        # Get view IP Addresses
         if view.get('match_destinations') is not None:
             ips_values = view['match_destinations']['aml']
         else:
             ips_values = []
 
+        for apl in ips_values:
+            if 'ip4_addr' in apl.keys():
+                # By IP Addresses
+                view_ip_mapping.destination.append(
+                    ipaddress.IPv4Address(apl['ip4_addr'])
+                )
+            elif 'acl_name' in apl.keys():
+                # By ACLs - get ACL by name
+                acl = acls.get(apl['acl_name'])
+                view_ip_mapping.destination_net += acl.network
+        return view_ip_mapping
 
+    def view_add_or_update(self, view):
+        """
 
+        Parameters
+        ----------
+        view: bind9-parser DNS view
+
+        Returns
+        -------
+        DNS View ID from database
+        """
+        view_name = view['view_name'].strip('"')
+        # Check if the view exists in database
+        query = Query(DnsView, session=session).filter(
+            (DnsView.server_id == server_db.id) &
+            (DnsView.name == view_name)
+        )
+        view_db = query.one_or_none()
+        if not view_db:
+            view_db = DnsView(
+                name=view_name,
+                server_id=server_db.id)
+            session.add(view_db)
+            session.commit()
+            logging.info(f'Added DNS View: {view_db}')
+        else:
+            logging.debug(f'Found DNS Vew: {view_db}')
+
+        view_id = view_db.id
+        return view_id
     def process(self):
         """ Orchestrate data processing."""
 
@@ -117,47 +159,19 @@ class LoadConfig:
 
         views = config['views']
         acls = self.map_view_acl(config.get('acl'))
-
+        logging.info(acls)
 
         for view in views:
             logging.debug(f'Processing DNS View: {view["view_name"]}')
-            view_name = view['view_name'].strip('"')
 
-            # Get view IP Addresses
-            if view.get('match_destinations') is not None:
-                ips_values = view['match_destinations']['aml']
-            else: ips_values = []
+            view_ip = self.map_view_ip_addresses(view)
+            logging.debug(f'Destination ips: {view_ip}')
 
-            destination_ips = []
-            for apl in ips_values:
-                if 'ip4_addr' in apl.keys():
-                    # By IP Addresses
-                    destination_ips.append(apl['ip4_addr'])
-                elif 'acl_name' in apl.keys():
-                    # By ACLs
-                    raise ValueError(f'ACLs not yet supported, received {apl}')
 
-            logging.debug(f'Destination ips: {destination_ips}')
-
-            # Check if the view exists in database
-            query = Query(DnsView, session=session).filter(
-                (DnsView.server_id == server_db.id) &
-                (DnsView.name == view_name)
-            )
-            view_db = query.one_or_none()
-            if not view_db:
-                view_db = DnsView(
-                    name=view_name, 
-                    server_id = server_db.id)
-                session.add(view_db)
-                session.commit()
-                logging.info(f'Added DNS View: {view_db}')
-            else: 
-                logging.debug(f'Found DNS Vew: {view_db}')
-
+            view_id = self.view_add_or_update(view)
             # Map IP Addresses to DNS View in database
-            view_id = view_db.id
 
+            # replace destination_ips with view_ip class
             for address_str in destination_ips:
                 ipv4 = ipaddress.IPv4Address(address_str)
 
