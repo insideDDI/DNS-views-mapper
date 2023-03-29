@@ -89,7 +89,7 @@ class LoadConfig:
         self.acls = results
         return results
 
-    def map_view_ip_addresses(self, view: dict[str, Any]) -> ViewIP:
+    def view_ip_dict_to_mapping(self, view: dict[str, Any]) -> ViewIP:
         """
 
         Parameters
@@ -242,24 +242,18 @@ class LoadConfig:
         """ Orchestrate data processing."""
 
         config = self.data
-
         server_ip = ipaddress.IPv4Address(self.server_ip)
-
         self.server_db = LoadConfig.create_or_update_server(
                 server_ip, self.server_name)
-
-        views = config['views']
         acls = self.map_view_acl(config.get('acl'))
-        logging.info(acls)
 
-        for view in views:
+        for view in config['views']:
             logging.debug(f'Processing DNS View: {view["view_name"]}')
-            view_ip = self.map_view_ip_addresses(view)
+            view_ip = self.view_ip_dict_to_mapping(view)
             logging.debug(f'Destination ips: {view_ip}')
             view_id = self.view_add_or_update(view)
 
             # Map IP Addresses to DNS View in database
-            # TODO: replace destination_ips with view_ip class
             self.view_map_ip_addresses(view_id, view_ip)
 
 
@@ -293,6 +287,14 @@ class LoadConfig:
                         ipv4_str = f_ip['ip_addr']
                         forwarder = LoadConfig.update_zone_forwarders(
                                 zone_db.id, f_ip['ip_addr'])
+                elif zone_type == ZoneType.master:
+                    pass
+                elif zone_type == ZoneType.slave:
+                    pass
+                elif zone_type == ZoneType.hint:
+                    pass
+                else:
+                    raise ValueError(f"Unsupported DNS zone type {zone_type}")
 
     @staticmethod
     def create_or_update_server(
@@ -332,8 +334,8 @@ class LoadConfig:
         zone_db = query.one_or_none()
         if not zone_db:
             zone = Zone(
-                dns_view_id = dns_view_id,
-                zone_type = zone_type.value,
+                dns_view_id=dns_view_id,
+                zone_type=zone_type.value,
                 name=name
             )
             session.add(zone)
@@ -353,7 +355,7 @@ class LoadConfig:
         ).one_or_none()
         if not f_ip_db:
             f_ip = ZoneIPAddress(
-                address = forwarder_ip,
+                address=forwarder_ip,
                 zone_id=zone_id,
                 type=IPType.forwarder
             )
