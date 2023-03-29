@@ -147,6 +147,11 @@ class LoadConfig:
 
         view_id = view_db.id
         return view_id
+
+    def view_map_ip_addresses(self, view_ip: ViewIP):
+        # TODO: complete function
+        pass
+
     def process(self):
         """ Orchestrate data processing."""
 
@@ -163,23 +168,21 @@ class LoadConfig:
 
         for view in views:
             logging.debug(f'Processing DNS View: {view["view_name"]}')
-
             view_ip = self.map_view_ip_addresses(view)
             logging.debug(f'Destination ips: {view_ip}')
-
-
             view_id = self.view_add_or_update(view)
-            # Map IP Addresses to DNS View in database
 
-            # replace destination_ips with view_ip class
+            # Map IP Addresses to DNS View in database
+            # TODO: replace destination_ips with view_ip class
+
             for address_str in destination_ips:
                 ipv4 = ipaddress.IPv4Address(address_str)
 
                 # Check if IP Exists in database: 
                 query = Query(ViewIPAddress, session=session).filter(
                     ViewIPAddress.view_id == view_id, 
-                    ViewIPAddress.address_type==IPType.destination,
-                    ViewIPAddress.address==str(ipv4)
+                    ViewIPAddress.address_type == IPType.destination,
+                    ViewIPAddress.address == str(ipv4)
                 )
                 ip_db = query.one_or_none()
                 if not ip_db:
