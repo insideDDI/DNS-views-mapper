@@ -4,10 +4,12 @@ import ipaddress
 import json
 import logging
 import os
-
+import pathlib
+import string
 from pydantic import BaseModel
 from sqlalchemy.orm import Query
-from typing import Any
+from typing import Any, Tuple
+import fqdn
 
 import logger
 from models import (
@@ -22,6 +24,8 @@ from models import (
     IPType,
     ZoneIPAddress
 )
+from insights.parsers.ip import IpAddr
+from insights.tests import context_wrap
 
 logger.configure()
 
@@ -40,6 +44,78 @@ class ViewIP(BaseModel):
     destination_net: list[ipaddress.IPv4Network] = []
     client_net: list[ipaddress.IPv4Network] = []
 
+class BindDataLoader:
+
+    hostname: fqdn.FQDN
+    def __init__(self, directory: str):
+        self.ipv4: list[ipaddress.IPv4Address] = []
+        self.ipv6: list[ipaddress.IPv6Address] = []
+        self.bind_data: str = ""
+        path = pathlib.Path(directory)
+        if path.exists():
+            self._ip_raw_json = pathlib.Path(path, 'ipconfig.json').read_text()
+            self._ip_raw_text = pathlib.Path(path, 'ipaddr.txt').read_text()
+            self._hostname_raw = pathlib.Path(path, 'hostname.txt').read_text()
+            self._config_raw = pathlib.Path(path, 'config_dump.txt').read_text()
+            self._iproute_raw_txt = pathlib.Path(
+                path,
+                'iproute.txt').read_text()
+            self._iproute_raw_json = pathlib.Path(
+                path,
+                'iproute.json').read_text()
+        else:
+            raise ValueError(f"Directory not found: {directory}")
+
+
+    @staticmethod
+    def load_hostname(host_str: str) -> str:
+        """Extract hostname
+
+        Parameters
+        ----------
+        host_str: Result of hostname -A command
+
+        Returns
+        -------
+        Single hostname string, preference of FQDN
+        """
+        hostnames: list[fqdn.FQDN] = []
+        hostnames_short: list[fqdn.FQDN] = []
+        for host in host_str.split(' '):
+            hostname_fqdn = fqdn.FQDN(host)
+            if hostname_fqdn.is_valid and hostname_fqdn not in hostnames:
+                hostnames.append(hostname_fqdn)
+            elif not hostname_fqdn.is_valid and host not in \
+                    hostnames_short:
+                # Check for alnum only hosts
+                alnum: bool = True
+                for char in host:
+                    if char not in string.ascii_letters + string.digits:
+                        alnum = False
+                        break
+                if alnum:
+                    hostnames_short.append(host)
+        if len(hostnames) > 1:
+            raise ValueError('Too many hostnames')
+        elif len(hostnames) == 1:
+            return hostnames[0].relative
+        elif len(hostnames) == 0 and len(hostnames_short) > 0:
+            return hostnames_short[0]
+        else:
+            raise ValueError(f'Error processing hostnames: {host_str}')
+
+
+
+
+
+    def load_ip_addr(self):
+        pass
+
+    def load_dns_data(self):
+        pass
+
+    def load_routes(self):
+        pass
 
 class ConfigLoader:
     """Class LoadConfig to load configuration into database."""
@@ -372,3 +448,4 @@ if __name__ == "__main__":
     # files_list = glob.glob(os.path.join(directory_path, '*.json'))
     config = ConfigLoader(args.server_ip, args.server_name, args.file)
     config.process()
+    logging.error('completed')
