@@ -1,5 +1,10 @@
 import logging
 from unittest import TestCase
+from ipaddress import IPv4Address, IPv6Address
+
+ADDRESSES = [
+    IPv4Address('172.20.116.11'),
+    IPv6Address('dead:cafe::1')]
 
 from main import (
     ConfigLoader,
@@ -10,7 +15,7 @@ from main import (
 class TestLoadConfig(TestCase):
     def test_process(self):
         loader = ConfigLoader(
-            '172.20.116.11',
+            ADDRESSES,
             'carz1001.ppprivmgmt.intraxa',
             '/home/lukas/Documents/dev/axa/Downloads/results/carz1001_dns'
             '-named_flat.conf-named.json')

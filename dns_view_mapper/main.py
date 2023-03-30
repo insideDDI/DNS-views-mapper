@@ -26,6 +26,7 @@ from models import (
 )
 from insights.parsers.ip import IpAddr
 from insights.tests import context_wrap
+from insights.contrib.ipaddress import IPv4Interface, IPv6Interface
 
 logger.configure()
 
@@ -66,6 +67,17 @@ class BindDataLoader:
         else:
             raise ValueError(f"Directory not found: {directory}")
 
+    @staticmethod
+    def ip_addresses_txt(addr_txt: str) -> list[IPv4Interface, IPv6Interface]:
+        ipaddr = IpAddr(context_wrap(addr_txt))
+        addresses: list[IPv4Interface, IPv6Interface] = []
+        for interface in ipaddr.data.values():
+            for address in interface.addresses:
+                if address.is_loopback:
+                    logging.info(f"Discarding loopback: {address}")
+                else:
+                    addresses.append(address)
+        return addresses
 
     @staticmethod
     def load_hostname(host_str: str) -> str:
@@ -127,6 +139,7 @@ class ConfigLoader:
             file_name: str
             ):
         """Load configuration from file for specified servers."""
+        # TODO: change to IP Address list
         self.server_ip = server_ip
         self.file_name = file_name
         self.server_name = server_name
@@ -315,9 +328,9 @@ class ConfigLoader:
     def process(self):
         """Orchestrate data processing."""
         config = self.data
-        server_ip = ipaddress.IPv4Address(self.server_ip)
+
         self.server_db = ConfigLoader.create_or_update_server(
-                server_ip, self.server_name)
+                self.server_ip, self.server_name)
         self.map_view_acl(config.get('acl'))
 
         for view in config['views']:
@@ -369,7 +382,7 @@ class ConfigLoader:
 
     @staticmethod
     def create_or_update_server(
-            server_ip: ipaddress.IPv4Address,
+            server_ip: list[ipaddress.IPv4Address | ipaddress.IPv6Address],
             name: str):
         """Create or update server in database."""
         # Search for server by IP
@@ -380,13 +393,17 @@ class ConfigLoader:
         if not server_db:
             server = DnsServer(
             name=name, 
-            ip_addresses=[IPAddress(address=str(server_ip))])
+            ip_addresses=[
+                IPAddress(address=str(v))
+                for v in server_ip
+            ]
+            )
             
             session.add(server)
             session.commit()
             logging.info(f'Added {server} to db')
             server_db = Query(DnsServer, session=session).filter(
-                DnsServer.name==str(server_ip)).first()
+                DnsServer.name == name).first()
             logging.info(server_db)
         return server_db
 
@@ -441,7 +458,8 @@ if __name__ == "__main__":
     # directory_path = sys.argv[1]
     parser = argparse.ArgumentParser()
     parser.add_argument("-file", help="JSON file name with BIND configuration dump")
-    parser.add_argument("-server_ip", help="IP Address of the server")
+    parser.add_argument("-server_ip", help="IP Address list of the server",
+                        action="append", nargs="+")
     parser.add_argument("-server_name", help="Server DNS name")
     args = parser.parse_args()
 
