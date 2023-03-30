@@ -394,7 +394,10 @@ class ConfigLoader:
             server = DnsServer(
             name=name, 
             ip_addresses=[
-                IPAddress(address=str(v))
+                IPAddress(
+                    address=str(v),
+                    address_int=int(v) if v.version == 4 else 0
+                )
                 for v in server_ip
             ]
             )

@@ -55,6 +55,7 @@ class IPAddress(Base):
 
     id = Column(Integer, primary_key=True)
     address = Column(String)
+    address_int = Column(Integer)
     server_id = Column(Integer,ForeignKey('dns_server.id'), nullable=False)
     server = relationship("DnsServer", back_populates='ip_addresses')
 
