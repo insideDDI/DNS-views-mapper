@@ -314,10 +314,7 @@ class GraphBuilder:
         Parameters
         ----------
         view_id: DNS View id
-
         """
-
-        # TODO: Create method for obj identification
         view_addr = f"dns_view_{view_id}"
         # Get all unique fowarder IPs per view
         # JOIN Servers by their IPs
@@ -395,14 +392,14 @@ if __name__ == "__main__":
     g.graph.render()
     g.graph.save('output-min.html')
     # Example 2 - full graph, DNS views and zones
-    gm = GraphBuilder()
-    for server in gm.servers:
-        gm.add_server(server.id)
-        gm.add_server_views(server.id)
-        views = session.scalars(
-            select(DnsView).filter(DnsView.server_id == server.id)
-        ).all()
-        for view in views:
-            gm.add_view_zones(view.id)
-    gm.graph.render()
-    gm.graph.save('output-complete.html')
+    # gm = GraphBuilder()
+    # for server in gm.servers:
+    #     gm.add_server(server.id)
+    #     gm.add_server_views(server.id)
+    #     views = session.scalars(
+    #         select(DnsView).filter(DnsView.server_id == server.id)
+    #     ).all()
+    #     for view in views:
+    #         gm.add_view_zones(view.id)
+    # gm.graph.render()
+    # gm.graph.save('output-complete.html')
