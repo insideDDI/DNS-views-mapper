@@ -67,6 +67,10 @@ class BindDataLoader:
         else:
             raise ValueError(f"Directory not found: {directory}")
 
+        self.server_ip_addresses = self.__class__.ip_addresses_txt(
+            self._ip_raw_text)
+
+
     @staticmethod
     def ip_addresses_txt(addr_txt: str) -> list[IPv4Interface, IPv6Interface]:
         ipaddr = IpAddr(context_wrap(addr_txt))
@@ -115,13 +119,6 @@ class BindDataLoader:
             return hostnames_short[0]
         else:
             raise ValueError(f'Error processing hostnames: {host_str}')
-
-
-
-
-
-    def load_ip_addr(self):
-        pass
 
     def load_dns_data(self):
         pass
@@ -329,7 +326,7 @@ class ConfigLoader:
         """Orchestrate data processing."""
         config = self.data
 
-        self.server_db = ConfigLoader.create_or_update_server(
+        self.server_db = self.create_or_update_server(
                 self.server_ip, self.server_name)
         self.map_view_acl(config.get('acl'))
 
@@ -357,31 +354,52 @@ class ConfigLoader:
                     raise ValueError(msg)
                 
                 # Create zone if it does not exist
-                zone_db = ConfigLoader.create_or_update_zone(
+                zone_db = self.create_or_update_zone(
                     zone_name, 
                     zone_type, 
                     view_id)
-                # Each zone contains information on servers
-                # Create missing servers and IPs based on zone 
-                # parsing results
-                if zone_type == ZoneType.forward:
-                    # Get forwarders
-                    forwarders_ips = zone['forwarders']['forwarder']
-                    for f_ip in forwarders_ips:
-                        # Create servers if they don't exists
-                        ConfigLoader.update_zone_forwarders(
-                                zone_db.id, f_ip['ip_addr'])
-                elif zone_type == ZoneType.master:
-                    pass
-                elif zone_type == ZoneType.slave:
-                    pass
-                elif zone_type == ZoneType.hint:
-                    pass
-                else:
-                    raise ValueError(f"Unsupported DNS zone type {zone_type}")
+                self.update_zone_ip_addresses(
+                    zone_db.id,
+                    zone_type,
+                    zone
+                )
 
-    @staticmethod
+    def update_zone_ip_addresses(
+            self,
+            zone_id: int,
+            zone_type: ZoneType,
+            zone_data: dict[str, Any]
+        ):
+        """
+
+        Parameters
+        ----------
+        zone_id: DNS Zone Database id
+        zone_type: DNS Zone type
+        zone_data: bind9 parser zone data
+        """
+        # Each zone contains information on servers
+        # Create missing servers and IPs based on zone
+        # parsing results
+        if zone_type == ZoneType.forward:
+            # Get forwarders
+            forwarders_ips = zone['forwarders']['forwarder']
+            for f_ip in forwarders_ips:
+                # Create servers if they don't exists
+                self.update_zone_forwarders(
+                    zone_id, f_ip['ip_addr'])
+        elif zone_type == ZoneType.master:
+            pass
+        elif zone_type == ZoneType.slave:
+            pass
+        elif zone_type == ZoneType.hint:
+            pass
+        else:
+            raise ValueError(f"Unsupported DNS zone type {zone_type}")
+
+
     def create_or_update_server(
+            self,
             server_ip: list[ipaddress.IPv4Address | ipaddress.IPv6Address],
             name: str):
         """Create or update server in database."""
@@ -410,8 +428,8 @@ class ConfigLoader:
             logging.info(server_db)
         return server_db
 
-    @staticmethod
     def create_or_update_zone(
+            self,
             name: str, 
             zone_type: ZoneType, 
             dns_view_id: int):
@@ -434,8 +452,7 @@ class ConfigLoader:
         logging.info(f'Zone: {zone_db}')
         return zone_db
 
-    @staticmethod
-    def update_zone_forwarders(zone_id: int, forwarder_ip: str):
+    def update_zone_forwarders(self, zone_id: int, forwarder_ip: str):
         """For given zone_id, add forwarder IPs."""
         # zone_db = Query(Zone, session=session).get(zone_id)
         f_ip_db = Query(ZoneIPAddress, session=session).filter(
