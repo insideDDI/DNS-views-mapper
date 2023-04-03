@@ -917,3 +917,10 @@ urwid = []
 urwid-readline = []
 virtualenv = []
 wcwidth = []
+
+sqlalchemy~=2.0.4
+ipaddress~=1.0.23
+fqdn~=1.5.1
+pydantic~=1.10.5
+jinja2~=3.1.2
+structlog~=22.3.0
