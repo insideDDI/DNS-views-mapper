@@ -24,7 +24,7 @@ from models import (
     IPType,
     ZoneIPAddress
 )
-from insights.parsers.ip import IpAddr
+from insights.parsers.ip import IpAddr, Route
 from insights.tests import context_wrap
 from insights.contrib.ipaddress import IPv4Interface, IPv6Interface
 
@@ -45,30 +45,38 @@ class ViewIP(BaseModel):
     destination_net: list[ipaddress.IPv4Network] = []
     client_net: list[ipaddress.IPv4Network] = []
 
-class BindDataLoader:
+class ConfigLoader:
+    """Class LoadConfig to load configuration into database."""
+
 
     hostname: fqdn.FQDN
-    def __init__(self, directory: str):
-        self.ipv4: list[ipaddress.IPv4Address] = []
-        self.ipv6: list[ipaddress.IPv6Address] = []
-        self.bind_data: str = ""
+    @classmethod
+    def from_config_dir(cls, directory: str):
+        ipv4: list[ipaddress.IPv4Address] = []
+        ipv6: list[ipaddress.IPv6Address] = []
+        bind_data: str = ""
         path = pathlib.Path(directory)
         if path.exists():
-            self._ip_raw_json = pathlib.Path(path, 'ipconfig.json').read_text()
-            self._ip_raw_text = pathlib.Path(path, 'ipaddr.txt').read_text()
-            self._hostname_raw = pathlib.Path(path, 'hostname.txt').read_text()
-            self._config_raw = pathlib.Path(path, 'config_dump.txt').read_text()
-            self._iproute_raw_txt = pathlib.Path(
+            _ip_raw_json = pathlib.Path(path, 'ipconfig.json').read_text()
+            _ip_raw_text = pathlib.Path(path, 'ipaddr.txt').read_text()
+            _hostname_raw = pathlib.Path(path, 'hostname.txt').read_text()
+            _config_raw = pathlib.Path(
+                path,
+                'config_dump.json').read_text()
+            _iproute_raw_txt = pathlib.Path(
                 path,
                 'iproute.txt').read_text()
-            self._iproute_raw_json = pathlib.Path(
+            _iproute_raw_json = pathlib.Path(
                 path,
                 'iproute.json').read_text()
         else:
             raise ValueError(f"Directory not found: {directory}")
 
-        self.server_ip_addresses = self.__class__.ip_addresses_txt(
-            self._ip_raw_text)
+        server_ip_addresses = cls.ip_addresses_txt(
+            _ip_raw_text)
+        hostname = cls.load_hostname(_hostname_raw)
+        dns_config = json.loads(_config_raw)
+        return cls(server_ip_addresses, hostname,  dns_config)
 
 
     @staticmethod
@@ -120,37 +128,27 @@ class BindDataLoader:
         else:
             raise ValueError(f'Error processing hostnames: {host_str}')
 
-    def load_dns_data(self):
-        pass
+    @staticmethod
+    def load_routes(ip_route: str):
+        data = context_wrap(ip_route)
+        iproute = Route(data)
+        return iproute
 
-    def load_routes(self):
-        pass
 
-class ConfigLoader:
-    """Class LoadConfig to load configuration into database."""
 
     acls: dict[str, Acl]
     def __init__(self, 
-            server_ip: str,
+            server_ip: list[str],
             server_name: str,
-            file_name: str
+            json_config: str
             ):
         """Load configuration from file for specified servers."""
         # TODO: change to IP Address list
         self.server_ip = server_ip
-        self.file_name = file_name
+        self.json = json_config
         self.server_name = server_name
-        # Attempt to load data from file
-        if not os.path.isfile(file_name):
-            raise FileNotFoundError(f'Not found: {file_name}')
-        else:
-            try:
-                with open(file_name, 'r') as inf:
-                    self.json = inf.read()
-            except Exception as e:
-                msg = f'Error reading {file_name}: {e}'
-                raise Exception(msg)
-            self.data = json.loads(self.json)
+        # Attempt to load data from source
+        self.data = json.loads(self.json)
 
     def map_view_acl(self, acls: list[dict[str, Any]]) -> dict[str, Acl]:
         """Convert ACL dictionary to object representation.
@@ -477,13 +475,12 @@ class ConfigLoader:
 if __name__ == "__main__":
     # directory_path = sys.argv[1]
     parser = argparse.ArgumentParser()
-    parser.add_argument("-file", help="JSON file name with BIND configuration dump")
-    parser.add_argument("-server_ip", help="IP Address list of the server",
-                        action="append", nargs="+")
-    parser.add_argument("-server_name", help="Server DNS name")
+    parser.add_argument("-directory", help="Config directory")
+    # parser.add_argument("-server_name", help="Server DNS name")
     args = parser.parse_args()
 
     # files_list = glob.glob(os.path.join(directory_path, '*.json'))
-    config = ConfigLoader(args.server_ip, args.server_name, args.file)
+    # config = ConfigLoader(args.server_ip, args.server_name, args.file)
+    config = ConfigLoader.from_config_dir(args.directory)
     config.process()
     logging.error('completed')
