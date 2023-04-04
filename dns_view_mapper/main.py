@@ -37,6 +37,7 @@ class Acl(BaseModel):
     name: str
     network: list[ipaddress.IPv4Network]
 
+
 class ViewIP(BaseModel):
     """DNS View IP Address mapping."""
 
@@ -45,11 +46,26 @@ class ViewIP(BaseModel):
     destination_net: list[ipaddress.IPv4Network] = []
     client_net: list[ipaddress.IPv4Network] = []
 
+
 class ConfigLoader:
     """Class LoadConfig to load configuration into database."""
 
-
+    acls: dict[str, Acl]
     hostname: fqdn.FQDN
+
+    def __init__(
+            self,
+            server_ip: list[str],
+            server_name: str,
+            json_config: str
+    ):
+        """Load configuration from file for specified servers."""
+        self.server_ip = server_ip
+        self.json = json_config
+        self.server_name = server_name
+        # Attempt to load data from source
+        self.data = json.loads(self.json)
+
     @classmethod
     def from_config_dir(cls, directory: str):
         ipv4: list[ipaddress.IPv4Address] = []
@@ -62,7 +78,7 @@ class ConfigLoader:
             _hostname_raw = pathlib.Path(path, 'hostname.txt').read_text()
             _config_raw = pathlib.Path(
                 path,
-                'config_dump.json').read_text()
+                'config_dump.txt-named.json').read_text()
             _iproute_raw_txt = pathlib.Path(
                 path,
                 'iproute.txt').read_text()
@@ -75,9 +91,8 @@ class ConfigLoader:
         server_ip_addresses = cls.ip_addresses_txt(
             _ip_raw_text)
         hostname = cls.load_hostname(_hostname_raw)
-        dns_config = json.loads(_config_raw)
-        return cls(server_ip_addresses, hostname,  dns_config)
 
+        return cls(server_ip_addresses, hostname, _config_raw)
 
     @staticmethod
     def ip_addresses_txt(addr_txt: str) -> list[IPv4Interface, IPv6Interface]:
@@ -133,22 +148,6 @@ class ConfigLoader:
         data = context_wrap(ip_route)
         iproute = Route(data)
         return iproute
-
-
-
-    acls: dict[str, Acl]
-    def __init__(self, 
-            server_ip: list[str],
-            server_name: str,
-            json_config: str
-            ):
-        """Load configuration from file for specified servers."""
-        # TODO: change to IP Address list
-        self.server_ip = server_ip
-        self.json = json_config
-        self.server_name = server_name
-        # Attempt to load data from source
-        self.data = json.loads(self.json)
 
     def map_view_acl(self, acls: list[dict[str, Any]]) -> dict[str, Acl]:
         """Convert ACL dictionary to object representation.
@@ -320,13 +319,25 @@ class ConfigLoader:
                 session.commit()
                 ip_db = view_ip_db
             logging.debug(ip_db)
+
     def process(self):
         """Orchestrate data processing."""
         config = self.data
 
         self.server_db = self.create_or_update_server(
-                self.server_ip, self.server_name)
+            self.server_ip, self.server_name)
         self.map_view_acl(config.get('acl'))
+
+        # If DNS view does not exist, create "default" virtual DNS view
+        if 'views' not in config.keys():
+            config['views'] = [
+
+                {
+                    'zones': config['zones'],
+                    'view_name': 'default_dns_view'
+                }
+
+            ]
 
         for view in config['views']:
             logging.debug(f'Processing DNS View: {view["view_name"]}')
@@ -337,24 +348,24 @@ class ConfigLoader:
             # Map IP Addresses to DNS View in database
             self.view_map_ip_addresses(view_id, view_ip)
 
-
             # Process DNS zones per view
             view_zones = view['zones']
             for zone in view_zones:
                 zone_name = zone['zone_name']
                 zone_type_str = zone['type']
-                try: 
+                try:
                     zone_type = getattr(ZoneType, zone_type_str)
                 except Exception as e:
-                    msg = f'Undefined zone type: {zone_type_str} returned error {e}'\
+                    msg = f'Undefined zone type: {zone_type_str} returned ' \
+                          f'error {e}' \
                           f', zone data: {zone}'
                     logging.error(msg)
                     raise ValueError(msg)
-                
+
                 # Create zone if it does not exist
                 zone_db = self.create_or_update_zone(
-                    zone_name, 
-                    zone_type, 
+                    zone_name,
+                    zone_type,
                     view_id)
                 self.update_zone_ip_addresses(
                     zone_db.id,
@@ -367,7 +378,7 @@ class ConfigLoader:
             zone_id: int,
             zone_type: ZoneType,
             zone_data: dict[str, Any]
-        ):
+    ):
         """
 
         Parameters
@@ -381,7 +392,11 @@ class ConfigLoader:
         # parsing results
         if zone_type == ZoneType.forward:
             # Get forwarders
-            forwarders_ips = zone['forwarders']['forwarder']
+            forwarders = zone_data['forwarders']
+            if isinstance(forwarders, dict):
+                forwarders_ips = forwarders['forwarder']
+            else:
+                forwarders_ips = []
             for f_ip in forwarders_ips:
                 # Create servers if they don't exists
                 self.update_zone_forwarders(
@@ -395,7 +410,6 @@ class ConfigLoader:
         else:
             raise ValueError(f"Unsupported DNS zone type {zone_type}")
 
-
     def create_or_update_server(
             self,
             server_ip: list[ipaddress.IPv4Address | ipaddress.IPv6Address],
@@ -403,21 +417,21 @@ class ConfigLoader:
         """Create or update server in database."""
         # Search for server by IP
         server_db = Query(DnsServer, session=session).filter(
-            DnsServer.name==name).first()
+            DnsServer.name == name).first()
         logging.info(f'Server in db: {server_db}')
 
         if not server_db:
             server = DnsServer(
-            name=name, 
-            ip_addresses=[
-                IPAddress(
-                    address=str(v),
-                    address_int=int(v) if v.version == 4 else 0
-                )
-                for v in server_ip
-            ]
+                name=name,
+                ip_addresses=[
+                    IPAddress(
+                        address=str(v),
+                        address_int=int(v) if v.version == 4 else 0
+                    )
+                    for v in server_ip
+                ]
             )
-            
+
             session.add(server)
             session.commit()
             logging.info(f'Added {server} to db')
@@ -428,8 +442,8 @@ class ConfigLoader:
 
     def create_or_update_zone(
             self,
-            name: str, 
-            zone_type: ZoneType, 
+            name: str,
+            zone_type: ZoneType,
             dns_view_id: int):
         """Create or update zone."""
         query = Query(Zone, session=session).filter(
