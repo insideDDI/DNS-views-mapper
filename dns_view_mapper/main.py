@@ -55,7 +55,7 @@ class ConfigLoader:
 
     def __init__(
             self,
-            server_ip: list[str],
+            server_ip: list[ipaddress.IPv4Address],
             server_name: str,
             json_config: str
     ):
@@ -103,7 +103,7 @@ class ConfigLoader:
                 if address.is_loopback:
                     logging.info(f"Discarding loopback: {address}")
                 else:
-                    addresses.append(address)
+                    addresses.append(ipaddress.ip_address(address.ip))
         return addresses
 
     @staticmethod
@@ -402,18 +402,16 @@ class ConfigLoader:
                 self.update_zone_servers(
                     zone_id, f_ip['ip_addr'])
         elif zone_type == ZoneType.master:
-            masters = zone_data['remote_servers']
-            if masters:
-                for master_ip in masters['remote_server']:
+            for master_ip in self.server_ip:
                     self.update_zone_servers(
-                        zone_id, master_ip['ip_addr'], IPType.master)
+                        zone_id, str(master_ip), IPType.master)
         elif zone_type == ZoneType.slave:
             masters = zone_data['primaries']['remote_servers']
             if masters:
                 for master_ip in masters:
                     self.update_zone_servers(
                         zone_id,
-                        master_ip['remote_server']['ip_addr'],
+                        master_ip['remote_server']['ip4_addr'],
                         IPType.master)
         elif zone_type == ZoneType.hint:
             pass

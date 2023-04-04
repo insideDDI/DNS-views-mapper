@@ -3,7 +3,7 @@
 from typing import Optional
 from enum import Enum
 
-from ipaddress import IPv4Address
+from ipaddress import IPv4Address, ip_address
 from pydantic import BaseModel
 from sqlalchemy import select
 from jinja2 import (
@@ -116,6 +116,8 @@ class MermaidRenderer(Renderer):
         template = Renderer._template = _j_env.get_template('base.html')
         return template.render(results=rendered)
 
+class GraphvizRenderer(Renderer):
+    pass
 
 class Graph:
     """Graph representation of DNS servers."""
@@ -222,7 +224,14 @@ class GraphBuilder:
         """Build graph from database models."""
         server = self.db.get(DnsServer, server_id)
         if server.ip_addresses:
-            ipv4addr = [IPv4Address(ip.address) for ip in server.ip_addresses]
+            ipv4addr = []
+            for ip in server.ip_addresses:
+                if ip_address(ip.address).version == 4:
+                    ipv4addr.append(IPv4Address(ip.address))
+                else:
+                    continue
+
+
 
         s_node = Node(
             name=server.name,
