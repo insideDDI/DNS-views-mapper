@@ -29,6 +29,7 @@ class IPType(en):
     destination = 'destination'
     client = 'client'
     forwarder = 'forwarder'
+    master = 'master'
 
 class DnsServer(Base):
     """DNS Server database representaition."""

@@ -399,12 +399,22 @@ class ConfigLoader:
                 forwarders_ips = []
             for f_ip in forwarders_ips:
                 # Create servers if they don't exists
-                self.update_zone_forwarders(
+                self.update_zone_servers(
                     zone_id, f_ip['ip_addr'])
         elif zone_type == ZoneType.master:
-            pass
+            masters = zone_data['remote_servers']
+            if masters:
+                for master_ip in masters['remote_server']:
+                    self.update_zone_servers(
+                        zone_id, master_ip['ip_addr'], IPType.master)
         elif zone_type == ZoneType.slave:
-            pass
+            masters = zone_data['primaries']['remote_servers']
+            if masters:
+                for master_ip in masters:
+                    self.update_zone_servers(
+                        zone_id,
+                        master_ip['remote_server']['ip_addr'],
+                        IPType.master)
         elif zone_type == ZoneType.hint:
             pass
         else:
@@ -464,18 +474,19 @@ class ConfigLoader:
         logging.info(f'Zone: {zone_db}')
         return zone_db
 
-    def update_zone_forwarders(self, zone_id: int, forwarder_ip: str):
+    def update_zone_servers(self, zone_id: int, server_ip: str,
+                            ip_type=IPType.forwarder):
         """For given zone_id, add forwarder IPs."""
         # zone_db = Query(Zone, session=session).get(zone_id)
         f_ip_db = Query(ZoneIPAddress, session=session).filter(
             (ZoneIPAddress.zone_id == zone_id) &
-            (ZoneIPAddress.address == forwarder_ip)
+            (ZoneIPAddress.address == server_ip)
         ).one_or_none()
         if not f_ip_db:
             f_ip = ZoneIPAddress(
-                address=forwarder_ip,
+                address=server_ip,
                 zone_id=zone_id,
-                type=IPType.forwarder
+                type=ip_type
             )
             session.add(f_ip)
             session.commit()
