@@ -10,12 +10,14 @@
     sb --> j1[Bind Config parser]
     sm --> j2[MS Config parser]
     
-    j1 --> d
-    j2 --> d
-    sq -- API --> d
-    si -- API --> d
+    sf[Standardized format]
     
-    d[Database]
+    j1 --> sf
+    j2 --> sf
+    sq -- API --> sf
+    si -- API --> sf
+    sf --> d
+    d[SQLite Database]
     d -- graphing library --> g
     g[DNS Relationships graph]
 ```
