@@ -3,6 +3,7 @@
 from typing import Optional
 from enum import Enum
 
+import graphviz
 from ipaddress import IPv4Address, ip_address
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -117,8 +118,27 @@ class MermaidRenderer(Renderer):
         return template.render(results=rendered)
 
 class GraphvizRenderer(Renderer):
-    pass
 
+    format = 'graphviz'
+
+    @staticmethod
+    def render_graph(g, filename="results.gv"):
+        """Render graph."""
+        graph = graphviz.Digraph(
+            "Graph",
+            filename=filename,
+        )
+        graph.graph_attr['rankdir'] = "LR"
+        for node in g.nodes:
+            graph.node(
+                f"{node.id}",
+                label=node.name
+            )
+
+        for edge in g.edges:
+            graph.edge(edge.source, edge.destination)
+        graph.view()
+        return "complete"
 class Graph:
     """Graph representation of DNS servers."""
 
@@ -135,6 +155,7 @@ class Graph:
         self.edges = list()
         self.rendered_graph = ""
         setattr(self.renderers, 'MermaidRenderer', MermaidRenderer())
+        setattr(self.renderers, 'graphviz', GraphvizRenderer())
 
     def register_renderer(self, renderer: Renderer):
         """Add renderer in runtime."""
@@ -171,7 +192,7 @@ class Graph:
         if node.id not in self.graph.keys():
             self.graph[node.id] = node
 
-    def render(self, format='MermaidRenderer'):
+    def render(self, renderer_format='MermaidRenderer'):
         """Render graph.
 
         Parameters
@@ -183,7 +204,7 @@ class Graph:
         -------
             Graph rendered with specified format
         """
-        renderer = getattr(self.renderers, format)
+        renderer = getattr(self.renderers, renderer_format)
         self.rendered_graph = renderer.render_graph(self)
         return self.rendered_graph
 
@@ -212,13 +233,49 @@ class Graph:
 class GraphBuilder:
     """Build graph from database."""
 
-    def __init__(self) -> None:
+    def __init__(
+            self,
+            server_ids: list[int] = []
+        ) -> None:
         """Instantiate the object."""
         self.db = session
         self.graph = Graph()
+        if server_ids:
+            query = (DnsServer.id in server_ids)
+        else:
+            query = DnsServer
         self.servers = self.db.scalars(
-            select(DnsServer)
+            select(query)
             ).all()
+
+    def add_minimal(self):
+        for server in self.servers:
+            self.add_server(server.id)
+            self.add_server_views(server.id)
+            views = session.scalars(
+                select(DnsView).filter(DnsView.server_id == server.id)
+            ).all()
+            for view in views:
+                self.add_view_forwarders(view.id)
+
+        self.graph.render()
+        self.graph.save('output-min.html')
+        self.graph.render(renderer_format='graphviz')
+        self.graph.save('output-min.gv')
+
+    def add_complete(self):
+        for server in self.servers:
+            self.add_server(server.id)
+            self.add_server_views(server.id)
+            views = session.scalars(
+                select(DnsView).filter(DnsView.server_id == server.id)
+            ).all()
+            for view in views:
+                self.add_view_zones(view.id)
+        self.graph.render()
+        self.graph.save('output-complete.html')
+        self.graph.render(renderer_format='graphviz')
+        self.graph.save('output-full.gv')
 
     def add_server(self, server_id):
         """Build graph from database models."""
@@ -390,25 +447,10 @@ class GraphBuilder:
 if __name__ == "__main__":
     # Example 1 - minimal graph, DNS views only
     g = GraphBuilder()
-    for server in g.servers:
-        g.add_server(server.id)
-        g.add_server_views(server.id)
-        views = session.scalars(
-            select(DnsView).filter(DnsView.server_id == server.id)
-        ).all()
-        for view in views:
-            g.add_view_forwarders(view.id)
-    g.graph.render()
-    g.graph.save('output-min.html')
-    # Example 2 - full graph, DNS views and zones
-    # gm = GraphBuilder()
-    # for server in gm.servers:
-    #     gm.add_server(server.id)
-    #     gm.add_server_views(server.id)
-    #     views = session.scalars(
-    #         select(DnsView).filter(DnsView.server_id == server.id)
-    #     ).all()
-    #     for view in views:
-    #         gm.add_view_zones(view.id)
-    # gm.graph.render()
-    # gm.graph.save('output-complete.html')
+    g.add_minimal()
+    g = GraphBuilder()
+    g.add_complete()
+    
+    
+    
+
