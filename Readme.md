@@ -1,5 +1,14 @@
 # DNS Views mapper
 
+Files pre-provisioning schema
+- Bind9 configuration
+  - Use the dump script to get all the information from bind server
+  - remove tags not supported by the library:
+    - rndc-key
+    - avoid ports
+  - convert bind9 config to JSON 
+  - 
+
 ```mermaid
     flowchart TD
     sb[Bind DNS server] 
