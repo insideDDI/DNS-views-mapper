@@ -161,12 +161,13 @@ class ConfigLoader:
         ACL definitions
         """
         results: dict[str, Acl] = {}
-        for acl in acls:
-            rec = Acl(name=acl['acl_name'], network=[])
-            for addr in acl['aml_series'][0]['aml']:
-                addr_str = f"{addr['ip4_addr']}/{addr['prefix']}"
-                rec.network.append(ipaddress.IPv4Network(addr_str))
-            results[rec.name] = rec
+        if acls is not None:
+            for acl in acls:
+                rec = Acl(name=acl['acl_name'], network=[])
+                for addr in acl['aml_series'][0]['aml']:
+                    addr_str = f"{addr['ip4_addr']}/{addr['prefix']}"
+                    rec.network.append(ipaddress.IPv4Network(addr_str))
+                results[rec.name] = rec
         self.acls = results
 
     def view_ip_dict_to_mapping(self, view: dict[str, Any]) -> ViewIP:
