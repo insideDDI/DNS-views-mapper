@@ -129,6 +129,7 @@ class GraphvizRenderer(Renderer):
             filename=filename,
         )
         graph.graph_attr['rankdir'] = "LR"
+        graph.graph_attr['']
         for node in g.nodes:
             graph.node(
                 f"{node.id}",
@@ -235,11 +236,14 @@ class GraphBuilder:
 
     def __init__(
             self,
-            server_ids: list[int] = []
+            server_ids: list[int] = [],
+            filename="graph"
         ) -> None:
         """Instantiate the object."""
         self.db = session
-        self.graph = Graph()
+        self.graph = graphviz.Digraph()
+        self.graph.graph_attr['rankdir'] = "LR"
+
         if server_ids:
             query = (DnsServer.id in server_ids)
         else:
@@ -247,6 +251,7 @@ class GraphBuilder:
         self.servers = self.db.scalars(
             select(query)
             ).all()
+        self.filename = filename
 
     def add_minimal(self):
         for server in self.servers:
@@ -258,10 +263,12 @@ class GraphBuilder:
             for view in views:
                 self.add_view_forwarders(view.id)
 
-        self.graph.render()
-        self.graph.save('output-min.html')
-        self.graph.render(renderer_format='graphviz')
-        self.graph.save('output-min.gv')
+        # self.graph.render()
+        # self.graph.save('output-min.html')
+        # self.graph.render(renderer_format='graphviz')
+        self.graph.save(f'{self.filename}.gv')
+        self.graph.save(f'{self.filename}.pdf')
+        self.graph.view()
 
     def add_complete(self):
         for server in self.servers:
@@ -272,46 +279,54 @@ class GraphBuilder:
             ).all()
             for view in views:
                 self.add_view_zones(view.id)
-        self.graph.render()
-        self.graph.save('output-complete.html')
-        self.graph.render(renderer_format='graphviz')
-        self.graph.save('output-full.gv')
+        # self.graph.render()
+        # self.graph.save('output-complete.html')
+        # self.graph.render(renderer_format='graphviz')
+        # self.graph.save('output-full.gv')
+        self.graph.save(f'{self.filename}-complete.gv')
+        # self.graph.format="svg"
+        self.graph.save(f'{self.filename}-complete.svg')
+        self.graph.view()
 
     def add_server(self, server_id):
         """Build graph from database models."""
+
         server = self.db.get(DnsServer, server_id)
         if server.ip_addresses:
             ipv4addr = []
             for ip in server.ip_addresses:
                 if ip_address(ip.address).version == 4:
-                    ipv4addr.append(IPv4Address(ip.address))
+                    ipv4addr.append(str(IPv4Address(ip.address)))
                 else:
                     continue
-
-
-
-        s_node = Node(
-            name=server.name,
-            id=f'dns_server_{server.id}',
-            node_type=NodeType.server,
-            address=ipv4addr
+        ipaddr_str = "\n".join(ipv4addr)
+        self.graph.node(
+            f"dns_server_{server_id}",
+            label=f"{server.name}\n{ipaddr_str}"
         )
-        self.graph.add_node(s_node)
 
     def add_view(self, view_id: int):
         """Add DNS views to graph."""
         view = self.db.get(DnsView, view_id)
-        node = Node(
-            id=f'dns_view_{view_id}',
-            name=view.name,
-            node_type=NodeType.view,
-            address=[]
+        self.graph.node(
+            f'dns_view_{view_id}',
+            label=view.name
         )
-        self.graph.add_node(node)
-        # Add edge from server to view
-        self.add_edge(
+        self.graph.edge(
             f'dns_server_{view.server_id}',
-            node.id)
+            f'dns_view_{view_id}'
+        )
+        # node = Node(
+        #     id=f'dns_view_{view_id}',
+        #     name=view.name,
+        #     node_type=NodeType.view,
+        #     address=[]
+        # )
+        # self.graph.add_node(node)
+        # # Add edge from server to view
+        # self.add_edge(
+        #     f'dns_server_{view.server_id}',
+        #     node.id)
 
     def add_server_views(self, server_id: int):
         """Map DNS view to server.
@@ -336,27 +351,36 @@ class GraphBuilder:
             DNS Zone Database id.
         """
         zone = self.db.get(Zone, zone_id)
-        node = Node(
-            name=zone.name,
-            id=f'dns_zone_{zone_id}',
-            address=[],
-            node_type=NodeType.zone
+        self.graph.node(
+            f'dns_zone_{zone_id}',
+            f'{zone.zone_type}: {zone.name}'
         )
-        self.graph.add_node(node)
-        # Add view edge
-        edge = Edge(
-            source=f'dns_view_{zone.dns_view_id}',
-            destination=node.id,
-            etype="-->",
-            weight=1
-        )
-        self.graph.add_edge(edge)
 
         if zone.zone_type == ZoneType.forward:
-            # Add forwarder edge
+            # Add forwarder to graph
             for forwarder in zone.forwarders:
+                # Check if forwarder exists in database
+                query = select(
+                    IPAddress.address_int == int(ip_address(forwarder.address))
+                )
+                server_ip = self.db.scalar(query)
                 fwd_addr = forwarder.address.replace(".", "_")
-                self.add_edge(node.id, f"dns_server_{fwd_addr}")
+                if server_ip:
+                    # Server is in database
+                    server_identifier = f'dns_server_{server_ip.server.id}'
+
+                else:
+                    # Server not in db, generate identifier based on IP
+                    server_identifier = f'dns_server_{fwd_addr}'
+                    self.graph.node(
+                        server_identifier,
+                        label=f'UF: {server_ip}'
+                    )
+
+                self.graph.edge(
+                    f'dns_zone_{zone_id}',
+                    server_identifier
+                )
 
     def add_view_zones(self, view_id: int):
         """Add all DNS Zones.
@@ -408,21 +432,36 @@ class GraphBuilder:
                 # Option 1 - server does not exist in DB
                 fwd_addr = forwarder.address.replace(".", "_")
                 fwd_id = f"dns_server_{fwd_addr}"
-                fwd_node = Node(
-                    name=f"FWD: {forwarder.address}",
-                    id=fwd_id,
-                    address=[IPv4Address(forwarder.address)]
+                self.graph.node(
+                    fwd_id,
+                    f"UF: {forwarder.address}"
                 )
-                self.graph.add_node(fwd_node)
-                self.add_edge(view_addr, fwd_id)
+                self.graph.edge(view_addr, fwd_id)
             else:
                 # Forwarder server exists in DB
                 server_id = server.id
                 fwd_addr = f"dns_server_{server_id}"
-                self.add_edge(
-                    source=view_addr,
-                    destination=fwd_addr
-                )
+                self.graph.edge(view_addr, fwd_addr)
+
+        # Add default forwarders
+        query = select(DnsView, ViewIPAddress, DnsServer)\
+            .join(
+                IPAddress,
+                IPAddress.address == ViewIPAddress.address,
+                isouter=True)\
+            .join(
+                DnsServer,
+                DnsServer.id == IPAddress.server_id,
+                isouter=True)\
+            .filter(
+                (DnsView.id ==1) &
+                (ViewIPAddress.address_type == IPType.forwarder) &
+                (ViewIPAddress.view_id == DnsView.id))
+
+        view_forwarders = self.db.execute(query).all()
+        for forwarder in view_forwarders:
+            raise NotImplementedError("View forwarders not implemented")
+
 
     def add_edge(self, source: str, destination: str):
         """Edge adding helper.
