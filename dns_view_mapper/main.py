@@ -8,6 +8,7 @@ import pathlib
 import string
 from pydantic import BaseModel
 from sqlalchemy.orm import Query
+from sqlalchemy import select
 from typing import Any, Tuple
 import fqdn
 
@@ -404,8 +405,8 @@ class ConfigLoader:
                     zone_id, f_ip['ip_addr'])
         elif zone_type == ZoneType.master:
             for master_ip in self.server_ip:
-                    self.update_zone_servers(
-                        zone_id, str(master_ip), IPType.master)
+                self.update_zone_servers(
+                    zone_id, str(master_ip), IPType.master)
         elif zone_type == ZoneType.slave:
             masters = zone_data['primaries']['remote_servers']
             if masters:
@@ -473,8 +474,9 @@ class ConfigLoader:
         logging.info(f'Zone: {zone_db}')
         return zone_db
 
-    def update_zone_servers(self, zone_id: int, server_ip: str,
-                            ip_type=IPType.forwarder):
+    def update_zone_servers(
+            self, zone_id: int, server_ip: str,
+            ip_type=IPType.forwarder):
         """For given zone_id, add forwarder IPs."""
         # zone_db = Query(Zone, session=session).get(zone_id)
         f_ip_db = Query(ZoneIPAddress, session=session).filter(
@@ -496,6 +498,162 @@ class ConfigLoader:
         return f_ip_db
 
 
+class MSConfigLoader:
+    def __init__(
+            self,
+            server_ip: list[ipaddress.IPv4Address],
+            server_name: str,
+            json_config: dict[str, Any]
+    ):
+        """Load configuration from file for specified servers."""
+        self.server_ip = server_ip
+        self.server_name = server_name
+        # Attempt to load data from source
+        self.data = json_config
+        self.view_forwarder_ip: ipaddress.IPv4Address = []
+
+    @classmethod
+    def from_config_dir(cls, directory: str):
+        ipv4: list[ipaddress.IPv4Address] = []
+        ipv6: list[ipaddress.IPv6Address] = []
+        bind_data: str = ""
+        path = pathlib.Path(directory)
+        if path.exists():
+            encoding = "utf-16 LE"
+            _ip_raw_json = pathlib.Path(
+                path,
+                'Get-NetIPAddress.json').read_text(encoding=encoding)
+
+            _hostname_raw = pathlib.Path(path, 'hostname.json').\
+                read_text(encoding="utf-16")
+            _config_forwarders = pathlib.Path(
+                path,
+                'Get-DnsServerForwarder.json').read_text(encoding=encoding)
+            _config_zones = pathlib.Path(
+                path,
+                'Get-DnsServerZone.json').read_text(encoding=encoding)
+            _config_dns = pathlib.Path(
+                path,
+                'Get-DnsServer.json').read_text(encoding=encoding)
+            config: dict[str, Any] = dict(
+                forwarders=json.loads(_config_forwarders.encode('utf-8')),
+                zones=json.loads(_config_zones.encode('utf-8')),
+                dnsconfig=json.loads(_config_dns.encode('utf-8'))
+            )
+        else:
+            raise ValueError(f"Directory not found: {directory}")
+
+        server_ip_addresses = cls.ip_addresses_txt(
+            _ip_raw_json)
+        hostname = cls.load_hostname(_hostname_raw)
+
+        return cls(server_ip_addresses, hostname, config)
+
+    @staticmethod
+    def ip_addresses_txt(ip_raw_text) -> list[ipaddress.IPv4Address]:
+        data = json.loads(ip_raw_text.encode('utf-8'))
+        addresses: ipaddress.IPv4Address = []
+        for apl in data:
+            ip = apl.get('IPv4Address')
+            if ip:
+                addresses.append(ipaddress.IPv4Address(ip))
+        return addresses
+
+    def process(self):
+        self.server_db = self.create_or_update_server()
+        self.dns_view_db = self.create_or_update_view()
+        self.map_view_forwarders()
+
+    def map_view_forwarders(self):
+        forwarders = self.data['forwarders']['IPAddress'].get('value')
+        if forwarders:
+            fwd_int: int  # Integer - Windows IP Addr representation
+            for fwd_int in forwarders:
+                fwd_ip_reverse = ipaddress.ip_address(fwd_int['Address'])
+                ip_str = fwd_ip_reverse.reverse_pointer.strip('.in-addr.arpa')
+                ip_addr = ipaddress.IPv4Address(ip_str)
+                self.view_forwarder_ip.append(ip_addr)
+
+        for forwarder in self.view_forwarder_ip:
+            query = Query(ViewIPAddress, session=session).filter(
+                (ViewIPAddress.view_id == self.dns_view_db.id) &
+                (ViewIPAddress.address_type == IPType.forwarder) &
+                (ViewIPAddress.address == str(forwarder))
+            )
+            z = query.one_or_none()
+            if z is None:
+                z = ViewIPAddress(
+                    address=str(forwarder),
+                    address_type=IPType.forwarder,
+                    view_id=self.dns_view_db.id
+                )
+                session.add(z)
+                session.commit()
+            logging.info(z)
+    def map_forward_zones(self):
+        for zone in self.data['zones']:
+            if zone['ZoneType'] == "Forwarder":
+                # Forwarder zone
+                pass
+
+    def create_or_update_server(self):
+        """Create or update server in database."""
+        # Search for server by hostname
+        server_db = Query(DnsServer, session=session).filter(
+            DnsServer.name == self.server_name).first()
+
+        logging.info(f'Server in db: {server_db}')
+
+        if not server_db:
+            server = DnsServer(
+                name=self.server_name,
+                ip_addresses=[
+                    IPAddress(
+                        address=str(v),
+                        address_int=int(v) if v.version == 4 else 0
+                    )
+                    for v in self.server_ip
+                ]
+            )
+
+            session.add(server)
+            session.commit()
+            logging.info(f'Added {server} to db')
+            server_db = Query(DnsServer, session=session).filter(
+                DnsServer.name == self.server_name).first()
+            logging.info(server_db)
+        return server_db
+
+    def create_or_update_view(self):
+        view_name = 'default_dns_view'
+        """Add view to database if it does not exists.
+
+        Returns
+        -------
+        DNS View ID from database
+        """
+        # Check if the view exists in database
+        query = Query(DnsView, session=session).filter(
+            (DnsView.server_id == self.server_db.id) &
+            (DnsView.name == view_name)
+        )
+        view_db = query.one_or_none()
+        if not view_db:
+            view_db = DnsView(
+                name=view_name,
+                server_id=self.server_db.id)
+            session.add(view_db)
+            session.commit()
+            logging.info(f'Added DNS View: {view_db}')
+        else:
+            logging.debug(f'Found DNS Vew: {view_db}')
+
+        return view_db
+
+    @staticmethod
+    def load_hostname(hostname_txt: str) -> str:
+        return hostname_txt.strip().strip('"')
+
 if __name__ == "__main__":
     # directory_path = sys.argv[1]
     parser = argparse.ArgumentParser()
@@ -505,6 +663,6 @@ if __name__ == "__main__":
 
     # files_list = glob.glob(os.path.join(directory_path, '*.json'))
     # config = ConfigLoader(args.server_ip, args.server_name, args.file)
-    config = ConfigLoader.from_config_dir(args.directory)
+    config = MSConfigLoader.from_config_dir(args.directory)
     config.process()
     logging.error('completed')
