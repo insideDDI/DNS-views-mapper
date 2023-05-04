@@ -1,16 +1,20 @@
 """Map DNS service endpoints relationships to graph."""
 import argparse
+import glob
 import ipaddress
 import json
 import logging
 import os
 import pathlib
 import string
+from typing import Any
+
+import fqdn
+from insights.contrib.ipaddress import IPv4Interface, IPv6Interface
+from insights.parsers.ip import IpAddr, Route
+from insights.tests import context_wrap
 from pydantic import BaseModel
 from sqlalchemy.orm import Query
-from sqlalchemy import select
-from typing import Any, Tuple
-import fqdn
 
 import logger
 from models import (
@@ -25,9 +29,6 @@ from models import (
     IPType,
     ZoneIPAddress
 )
-from insights.parsers.ip import IpAddr, Route
-from insights.tests import context_wrap
-from insights.contrib.ipaddress import IPv4Interface, IPv6Interface
 
 logger.configure()
 
@@ -166,7 +167,8 @@ class ConfigLoader:
             for acl in acls:
                 rec = Acl(name=acl['acl_name'], network=[])
                 for addr in acl['aml_series'][0]['aml']:
-                    addr_str = f"{addr['ip4_addr']}/{addr['prefix']}"
+                    if addr.get('ip4_addr'):
+                        addr_str = f"{addr['ip4_addr']}/{addr['prefix']}"
                     rec.network.append(ipaddress.IPv4Network(addr_str))
                 results[rec.name] = rec
         self.acls = results
@@ -658,11 +660,15 @@ if __name__ == "__main__":
     # directory_path = sys.argv[1]
     parser = argparse.ArgumentParser()
     parser.add_argument("-directory", help="Config directory")
-    # parser.add_argument("-server_name", help="Server DNS name")
-    args = parser.parse_args()
+    parser.add_argument("--server_type", choices=['ms', 'bind'], default='bind')
 
+    args = parser.parse_args()
     # files_list = glob.glob(os.path.join(directory_path, '*.json'))
     # config = ConfigLoader(args.server_ip, args.server_name, args.file)
-    config = MSConfigLoader.from_config_dir(args.directory)
+    if parser.server_type == 'bind':
+        config = ConfigLoader.from_config_dir(args.directory)
+    elif parser.server_type == 'ms':
+        config = MSConfigLoader.from_config_dir(args.directory)
+
     config.process()
     logging.error('completed')
