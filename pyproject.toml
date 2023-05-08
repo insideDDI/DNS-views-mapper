@@ -19,6 +19,7 @@ insights-core = "^3.1.16"
 fqdn = "^1.5.1"
 bind9-parser = "^0.9.8"
 graphviz = "^0.20.1"
+alembic = "^1.10.4"
 
 [tool.poetry.dev-dependencies]
 ipython = "^8.9.0"

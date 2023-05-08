@@ -276,9 +276,6 @@ class GraphBuilder:
             for view in views:
                 self.add_view_forwarders(view.id)
 
-        # self.graph.render()
-        # self.graph.save('output-min.html')
-        # self.graph.render(renderer_format='graphviz')
         self.graph.save(f'{self.filename}.gv')
         self.graph.save(f'{self.filename}.pdf')
         self.graph.view()
@@ -292,14 +289,14 @@ class GraphBuilder:
             ).all()
             for view in views:
                 self.add_view_zones(view.id)
-        # self.graph.render()
-        # self.graph.save('output-complete.html')
-        # self.graph.render(renderer_format='graphviz')
-        # self.graph.save('output-full.gv')
+
         self.graph.save(f'{self.filename}-complete.gv')
-        # self.graph.format="svg"
-        self.graph.save(f'{self.filename}-complete.svg')
+        self.graph.save(f'{self.filename}-complete')
         self.graph.view()
+
+    def generate_identifier(self, obj_class: str, obj_id: int | str):
+        """Generate identifier for object."""
+        return f"{obj_class}_{obj_id}"
 
     def add_server(self, server_id):
         """Build graph from database models."""
@@ -329,17 +326,6 @@ class GraphBuilder:
             f'dns_server_{view.server_id}',
             f'dns_view_{view_id}'
         )
-        # node = Node(
-        #     id=f'dns_view_{view_id}',
-        #     name=view.name,
-        #     node_type=NodeType.view,
-        #     address=[]
-        # )
-        # self.graph.add_node(node)
-        # # Add edge from server to view
-        # self.add_edge(
-        #     f'dns_server_{view.server_id}',
-        #     node.id)
 
     def add_server_views(self, server_id: int):
         """Map DNS view to server.
