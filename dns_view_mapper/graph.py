@@ -169,19 +169,55 @@ class DotRenderer(Renderer):
             Graphviz DOT source. Nothing is drawn or opened.
         """
         graph = graphviz.Digraph(name="servers_views")
-        graph.graph_attr["rankdir"] = "LR"
-        for node in g.nodes:
-            graph.node(
-                node.id,
-                label=node.name,
-                shape=DotRenderer._shapes.get(node.node_type, "box"),
-            )
+        graph.graph_attr.update(
+            layout="dot",
+            rankdir="LR",
+            splines="polyline",
+            ranksep="1.4",
+        )
+        # rank=source is the left side when rankdir is LR. Views share the
+        # next column. Zones share the column to the right of the views.
+        ranks = {
+            NodeType.server: "source",
+            NodeType.view: "same",
+            NodeType.zone: "same",
+        }
+        for node_type, nodes in DotRenderer._columns(g):
+            with graph.subgraph() as column:
+                column.attr(rank=ranks[node_type])
+                for node in nodes:
+                    column.node(
+                        node.id,
+                        label=node.name,
+                        shape=DotRenderer._shapes.get(node.node_type, "box"),
+                    )
         for edge in g.edges:
             if edge.label:
                 graph.edge(edge.source, edge.destination, label=edge.label)
             else:
                 graph.edge(edge.source, edge.destination)
         return graph.source
+
+    @staticmethod
+    def _columns(g):
+        """Return server, view, and zone columns that contain nodes.
+
+        Servers are the left column. Views are the next column to the right.
+        Zones, when present, are the right-hand column.
+        """
+        grouped = {
+            NodeType.server: [],
+            NodeType.view: [],
+            NodeType.zone: [],
+        }
+        for node in g.nodes:
+            grouped.setdefault(node.node_type, []).append(node)
+        order = (NodeType.server, NodeType.view, NodeType.zone)
+        return [
+            (node_type, grouped[node_type])
+            for node_type in order
+            if grouped[node_type]
+        ]
 
 
 class Graph:
@@ -566,16 +602,28 @@ def _zone_role(zone: Zone) -> str:
     return str(zone_type)
 
 
-def _add_authoritative_zones(
-    chart: Graph, database, view_node_id: str, view_id: int
+def _add_zones(
+    chart: Graph,
+    database,
+    view_node_id: str,
+    view_id: int,
+    *,
+    authoritative_only: bool,
 ) -> None:
-    """Add master and slave zones that belong to one view."""
-    zones = database.scalars(
-        select(Zone).filter(
-            Zone.dns_view_id == view_id,
-            Zone.zone_type.in_((ZoneType.master, ZoneType.slave)),
+    """Add zones that belong to one view.
+
+    Parameters
+    ----------
+    authoritative_only
+        When true, include only master and slave zones. When false, include
+        every zone stored on the view.
+    """
+    query = select(Zone).filter(Zone.dns_view_id == view_id)
+    if authoritative_only:
+        query = query.filter(
+            Zone.zone_type.in_((ZoneType.master, ZoneType.slave))
         )
-    ).all()
+    zones = database.scalars(query).all()
     for zone in zones:
         destination = f"dns_zone_{zone.id}"
         role = _zone_role(zone)
@@ -602,18 +650,21 @@ def publish_servers_and_views(
     path: str = "servers-views.dot",
     server_id: Optional[int] = None,
     db=None,
+    complete: bool = False,
 ) -> str:
-    """Write one DOT graph of servers, views, and authoritative zones.
+    """Write one left-to-right DOT graph of servers, views, and zones.
 
     Parameters
     ----------
     path
         Destination file. The default is ``servers-views.dot``.
     server_id
-        When set, only that server, its views, and its authoritative zones
-        are included.
+        When set, only that server and its views are included.
     db
         SQLAlchemy session. The default is the mapper database session.
+    complete
+        When true, every zone on those views is included. When false, only
+        master and slave zones are included.
 
     Returns
     -------
@@ -657,7 +708,13 @@ def publish_servers_and_views(
                     weight=1,
                 )
             )
-            _add_authoritative_zones(chart, database, destination, view.id)
+            _add_zones(
+                chart,
+                database,
+                destination,
+                view.id,
+                authoritative_only=not complete,
+            )
     if server_id is None:
         orphans = database.scalars(
             select(DnsView).filter(DnsView.server_id.is_(None))
@@ -672,29 +729,58 @@ def publish_servers_and_views(
                     node_type=NodeType.view,
                 )
             )
-            _add_authoritative_zones(chart, database, destination, view.id)
+            _add_zones(
+                chart,
+                database,
+                destination,
+                view.id,
+                authoritative_only=not complete,
+            )
     chart.render("dot")
     chart.save(path)
     return chart.rendered_graph
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    """Publish a DOT graph of DNS servers, views, and authoritative zones."""
+    """Publish a left-to-right DOT graph of DNS servers and views.
+
+    ``--server_id`` writes the complete graph for one server: every view it
+    serves and every zone on those views.
+    """
     parser = argparse.ArgumentParser(
         description=(
-            "Publish a Graphviz DOT graph of DNS servers, views, "
-            "and authoritative zones"
+            "Publish a left-to-right Graphviz DOT graph. "
+            "Servers are on the left and views are to their right."
         )
     )
     parser.add_argument(
         "--output",
-        default="servers-views.dot",
-        help="DOT file to write (default: servers-views.dot)",
+        default=None,
+        help=(
+            "DOT file to write "
+            "(default: servers-views.dot, or server-<id>.dot)"
+        ),
     )
-    parser.add_argument("--server_id", type=int, help="Limit the graph to one server")
+    parser.add_argument(
+        "--server_id",
+        type=int,
+        help=(
+            "Write one server, all of its views, and all zones on those views"
+        ),
+    )
     args = parser.parse_args(argv)
-    publish_servers_and_views(args.output, args.server_id)
-    print(args.output)
+    if args.output:
+        path = args.output
+    elif args.server_id is not None:
+        path = f"server-{args.server_id}.dot"
+    else:
+        path = "servers-views.dot"
+    publish_servers_and_views(
+        path,
+        args.server_id,
+        complete=args.server_id is not None,
+    )
+    print(path)
     return 0
 
 

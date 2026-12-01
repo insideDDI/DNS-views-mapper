@@ -12,19 +12,20 @@ cd dns_view_mapper
 python graph.py
 ```
 
-The command writes `servers-views.dot` in the current directory and prints that path. It does not open a viewer. Servers are boxes labeled with the server name and addresses. Views are ellipses. Authoritative zones are folders labeled `master` or `slave` plus the zone name. An edge links each server to its views, and each view to its authoritative zones. Forward zones are not included. Views with no server are included.
+The command writes `servers-views.dot` in the current directory and prints that path. It does not open a viewer. The graph runs left to right: servers are the left column, views are the column to their right, and authoritative zones are the column to the right of the views. Servers are boxes labeled with the server name and addresses. Views are ellipses. Authoritative zones are folders labeled `master` or `slave` plus the zone name. An edge links each server to its views, and each view to its authoritative zones. Forward zones are not included in this file. Views with no server stay in the view column.
 
 ```bash
 python graph.py --output servers-views.dot
+python graph.py --server_id 12
 python graph.py --server_id 12 --output server-12.dot
 ```
 
-`--output` sets the DOT file path. `--server_id` limits the file to one server, its views, and the authoritative zones on those views.
+`--output` sets the DOT file path. `--server_id` is the database id of one `dns_server` row. It writes `server-<id>.dot` unless `--output` is set. That file is the complete graph for that server: every view it serves and every zone on those views, including forward zones. The same left-to-right columns are used.
 
-The export is Graphviz DOT source. Drawing a picture needs the Graphviz `dot` binary:
+The export is Graphviz DOT source. Draw it with the `dot` engine. `circo`, `twopi`, `neato`, and `fdp` ignore the left-to-right ranks and draw a circle or a force-directed picture.
 
 ```bash
-dot -Tsvg servers-views.dot -o servers-views.svg
+dot -Kdot -Tsvg servers-views.dot -o servers-views.svg
 ```
 
 ## Infoblox authoritative zones

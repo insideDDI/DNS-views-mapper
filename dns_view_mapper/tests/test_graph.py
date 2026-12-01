@@ -2,6 +2,7 @@
 
 from unittest import TestCase
 import logging
+import subprocess
 import tempfile
 from ipaddress import IPv4Address
 from pathlib import Path
@@ -124,12 +125,29 @@ class DotRendererTest(TestCase):
         ))
         rendered = chart.render('dot')
         self.assertIn('digraph servers_views', rendered)
+        self.assertIn('layout=dot', rendered)
+        self.assertIn('rankdir=LR', rendered)
+        self.assertIn('rank=source', rendered)
+        self.assertIn('rank=same', rendered)
         self.assertIn('dns_server_1', rendered)
         self.assertIn('dns_view_2', rendered)
         self.assertIn('dns_server_1 -> dns_view_2', rendered)
         self.assertIn('internal', rendered)
         self.assertIn('\\"', rendered)
         self.assertNotIn('output.html', rendered)
+        plain = subprocess.run(
+            ['dot', '-Kdot', '-Tplain'],
+            input=rendered,
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        positions = {}
+        for line in plain.stdout.splitlines():
+            parts = line.split()
+            if parts and parts[0] == 'node' and parts[1].startswith('dns_'):
+                positions[parts[1]] = float(parts[2])
+        self.assertLess(positions['dns_server_1'], positions['dns_view_2'])
 
     def test_publish_writes_every_server_and_view(self):
         """The published file lists every server, its views, and orphans."""
@@ -182,5 +200,54 @@ class DotRendererTest(TestCase):
         self.assertIn('[label=master]', text)
         self.assertIn('[label=slave]', text)
         self.assertIn('shape=folder', text)
+        self.assertIn('rankdir=LR', text)
+        self.assertIn('rank=same', text)
         self.assertNotIn('corp.example', text)
         self.assertIn('->', text)
+
+    def test_server_graph_includes_every_zone(self):
+        """A server id exports that server, its views, and every zone."""
+        engine = create_engine('sqlite://')
+        Base.metadata.create_all(engine)
+        db = Session(engine)
+        server = DnsServer(name='dns1')
+        other = DnsServer(name='dns2')
+        db.add(server)
+        db.add(other)
+        db.flush()
+        internal = DnsView(name='internal', server_id=server.id)
+        external = DnsView(name='external', server_id=other.id)
+        db.add(internal)
+        db.add(external)
+        db.flush()
+        db.add(Zone(
+            name='example.com',
+            dns_view_id=internal.id,
+            zone_type=ZoneType.master,
+        ))
+        db.add(Zone(
+            name='corp.example',
+            dns_view_id=internal.id,
+            zone_type=ZoneType.forward,
+        ))
+        db.add(Zone(
+            name='other.example',
+            dns_view_id=external.id,
+            zone_type=ZoneType.forward,
+        ))
+        db.commit()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'server.dot'
+            publish_servers_and_views(
+                str(path), server_id=server.id, db=db, complete=True
+            )
+            text = path.read_text()
+        db.close()
+        self.assertIn('dns1', text)
+        self.assertIn('internal', text)
+        self.assertIn('example.com', text)
+        self.assertIn('corp.example', text)
+        self.assertIn('[label=forward]', text)
+        self.assertNotIn('dns2', text)
+        self.assertNotIn('other.example', text)
+        self.assertIn('rankdir=LR', text)
