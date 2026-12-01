@@ -1,0 +1,446 @@
+{
+  ".specify/extensions.yml": {
+    "mtime": 1796107102.305668,
+    "seen": 1796114502.6893327,
+    "ast_hash": "fe54e4e7cb9180fa26d36c3dfb2d3761",
+    "semantic_hash": "fe54e4e7cb9180fa26d36c3dfb2d3761"
+  },
+  ".specify/extensions/git/config-template.yml": {
+    "mtime": 1784734086.495592,
+    "seen": 1796114502.6893387,
+    "ast_hash": "851ae465ff5c71564bb3aca9d41121a0",
+    "semantic_hash": "851ae465ff5c71564bb3aca9d41121a0"
+  },
+  ".specify/extensions/git/extension.yml": {
+    "mtime": 1784734086.495592,
+    "seen": 1796114502.6893418,
+    "ast_hash": "0a5ffb3d5125efeb741db11e54e412d1",
+    "semantic_hash": "0a5ffb3d5125efeb741db11e54e412d1"
+  },
+  ".specify/extensions/git/git-config.yml": {
+    "mtime": 1784734086.496592,
+    "seen": 1796114502.689343,
+    "ast_hash": "851ae465ff5c71564bb3aca9d41121a0",
+    "semantic_hash": "851ae465ff5c71564bb3aca9d41121a0"
+  },
+  ".specify/extensions/git/scripts/bash/auto-commit.sh": {
+    "mtime": 1784734086.5015922,
+    "seen": 1796114502.6893442,
+    "ast_hash": "d2eff3439669e2f21825e2727eab3e6e",
+    "semantic_hash": "d2eff3439669e2f21825e2727eab3e6e"
+  },
+  ".specify/extensions/git/scripts/bash/create-new-feature-branch.sh": {
+    "mtime": 1784734086.5015922,
+    "seen": 1796114502.6893454,
+    "ast_hash": "c9e2506379f572a7a7ceb01f66f17927",
+    "semantic_hash": "c9e2506379f572a7a7ceb01f66f17927"
+  },
+  ".specify/extensions/git/scripts/bash/git-common.sh": {
+    "mtime": 1784734086.502592,
+    "seen": 1796114502.6893463,
+    "ast_hash": "e8cf3abbf4d11ff20bb2c2c5a412f500",
+    "semantic_hash": "e8cf3abbf4d11ff20bb2c2c5a412f500"
+  },
+  ".specify/extensions/git/scripts/bash/initialize-repo.sh": {
+    "mtime": 1784734086.503592,
+    "seen": 1796114502.689347,
+    "ast_hash": "2648bad590233e7fd71388269a092e6b",
+    "semantic_hash": "2648bad590233e7fd71388269a092e6b"
+  },
+  ".specify/extensions/git/scripts/powershell/auto-commit.ps1": {
+    "mtime": 1784734086.503592,
+    "seen": 1796114502.689348,
+    "ast_hash": "e6f96c45fe7a83a2cf333cc50b2baf1c",
+    "semantic_hash": "e6f96c45fe7a83a2cf333cc50b2baf1c"
+  },
+  ".specify/extensions/git/scripts/powershell/create-new-feature-branch.ps1": {
+    "mtime": 1784734086.502592,
+    "seen": 1796114502.6893492,
+    "ast_hash": "cb7f74ad31f68c7f013326aac1c017d1",
+    "semantic_hash": "cb7f74ad31f68c7f013326aac1c017d1"
+  },
+  ".specify/extensions/git/scripts/powershell/git-common.ps1": {
+    "mtime": 1784734086.5015922,
+    "seen": 1796114502.6893501,
+    "ast_hash": "0d7708899e44305fa3fc4c527e3514a4",
+    "semantic_hash": "0d7708899e44305fa3fc4c527e3514a4"
+  },
+  ".specify/extensions/git/scripts/powershell/initialize-repo.ps1": {
+    "mtime": 1784734086.502592,
+    "seen": 1796114502.6893518,
+    "ast_hash": "3ff30d0a7ab42f30caf40725e7666800",
+    "semantic_hash": "3ff30d0a7ab42f30caf40725e7666800"
+  },
+  ".specify/extensions/git/scripts/python/auto_commit.py": {
+    "mtime": 1784734086.5015922,
+    "seen": 1796114502.6893528,
+    "ast_hash": "2025f6320270db3da32646efda68bd50",
+    "semantic_hash": "2025f6320270db3da32646efda68bd50"
+  },
+  ".specify/extensions/git/scripts/python/create_new_feature_branch.py": {
+    "mtime": 1784734086.502592,
+    "seen": 1796114502.6893537,
+    "ast_hash": "47fd8fe1d4eff3297c85616ec4b67b52",
+    "semantic_hash": "47fd8fe1d4eff3297c85616ec4b67b52"
+  },
+  ".specify/extensions/git/scripts/python/git_common.py": {
+    "mtime": 1784734086.502592,
+    "seen": 1796114502.6893544,
+    "ast_hash": "654f1211a8965900064c4e02223749d1",
+    "semantic_hash": "654f1211a8965900064c4e02223749d1"
+  },
+  ".specify/extensions/git/scripts/python/initialize_repo.py": {
+    "mtime": 1784734086.502592,
+    "seen": 1796114502.6893559,
+    "ast_hash": "07906d051e366081b0e980b1de78902b",
+    "semantic_hash": "07906d051e366081b0e980b1de78902b"
+  },
+  ".specify/init-options.json": {
+    "mtime": 1796107102.0405881,
+    "seen": 1796114502.6893566,
+    "ast_hash": "8c3f39043cce0f638c740cc017e8460a",
+    "semantic_hash": "8c3f39043cce0f638c740cc017e8460a"
+  },
+  ".specify/integration.json": {
+    "mtime": 1796107102.0165808,
+    "seen": 1796114502.6893575,
+    "ast_hash": "7a204c83ab20edb8936db1d4acf08f80",
+    "semantic_hash": "7a204c83ab20edb8936db1d4acf08f80"
+  },
+  ".specify/integrations/grok.manifest.json": {
+    "mtime": 1796107102.0155804,
+    "seen": 1796114502.6893585,
+    "ast_hash": "27b149fab865480f248409c098bcd685",
+    "semantic_hash": "27b149fab865480f248409c098bcd685"
+  },
+  ".specify/integrations/speckit.manifest.json": {
+    "mtime": 1796107102.0325856,
+    "seen": 1796114502.6893594,
+    "ast_hash": "7afbf8911317985db0d63c5dd48c9e54",
+    "semantic_hash": "7afbf8911317985db0d63c5dd48c9e54"
+  },
+  ".specify/memory/.constitution-template.json": {
+    "mtime": 1796107102.0425887,
+    "seen": 1796114502.6893604,
+    "ast_hash": "7e3332a78cec1722b4351c6bf52dfc51",
+    "semantic_hash": "7e3332a78cec1722b4351c6bf52dfc51"
+  },
+  ".specify/scripts/bash/check-prerequisites.sh": {
+    "mtime": 1796107102.0225825,
+    "seen": 1796114502.6893613,
+    "ast_hash": "28ca44f9f7b45846582c6bccc1883126",
+    "semantic_hash": "28ca44f9f7b45846582c6bccc1883126"
+  },
+  ".specify/scripts/bash/common.sh": {
+    "mtime": 1796107102.0255835,
+    "seen": 1796114502.6893625,
+    "ast_hash": "694d93e1ffecbdbaec66aeadd481e2de",
+    "semantic_hash": "694d93e1ffecbdbaec66aeadd481e2de"
+  },
+  ".specify/scripts/bash/create-new-feature.sh": {
+    "mtime": 1796107102.026584,
+    "seen": 1796114502.6893635,
+    "ast_hash": "28e2672c7510e55fb21a2950a30e8a7d",
+    "semantic_hash": "28e2672c7510e55fb21a2950a30e8a7d"
+  },
+  ".specify/scripts/bash/setup-plan.sh": {
+    "mtime": 1796107102.023583,
+    "seen": 1796114502.6893644,
+    "ast_hash": "1b67d9a24a580f91ed8c5d1596ad3bd5",
+    "semantic_hash": "1b67d9a24a580f91ed8c5d1596ad3bd5"
+  },
+  ".specify/scripts/bash/setup-tasks.sh": {
+    "mtime": 1796107102.027584,
+    "seen": 1796114502.6893654,
+    "ast_hash": "f658662656684d96aaabfa13bb73f5fb",
+    "semantic_hash": "f658662656684d96aaabfa13bb73f5fb"
+  },
+  ".specify/workflows/speckit/workflow.yml": {
+    "mtime": 1784734086.503592,
+    "seen": 1796114502.6893728,
+    "ast_hash": "eba6943b2a2f6407162ae12e0218bdac",
+    "semantic_hash": "eba6943b2a2f6407162ae12e0218bdac"
+  },
+  ".specify/workflows/workflow-registry.json": {
+    "mtime": 1796107102.0405881,
+    "seen": 1796114502.6893742,
+    "ast_hash": "fecc2fd8efc7b423a090b7b7270b693d",
+    "semantic_hash": "fecc2fd8efc7b423a090b7b7270b693d"
+  },
+  "__init__.py": {
+    "mtime": 1675938514.1366143,
+    "seen": 1796114502.689376,
+    "ast_hash": "7b40f3ae87bd87e8840798da56622f0f",
+    "semantic_hash": "7b40f3ae87bd87e8840798da56622f0f"
+  },
+  "alembic/env.py": {
+    "mtime": 1683197667.9497836,
+    "seen": 1796114502.6893778,
+    "ast_hash": "266f4e5b2d930d23d3885fa553e55c95",
+    "semantic_hash": "266f4e5b2d930d23d3885fa553e55c95"
+  },
+  "alembic/versions/4a4fe43129ef_database_init.py": {
+    "mtime": 1683197806.2609634,
+    "seen": 1796114502.6893787,
+    "ast_hash": "9b5de9657eb3b2741d75e31d52f58efe",
+    "semantic_hash": "9b5de9657eb3b2741d75e31d52f58efe"
+  },
+  "config.yaml": {
+    "mtime": 1720013938.3353648,
+    "seen": 1796114502.68938,
+    "ast_hash": "627e3d5e7ff314cec4c2bdd85b237067",
+    "semantic_hash": "627e3d5e7ff314cec4c2bdd85b237067"
+  },
+  "discarded.json": {
+    "mtime": 1720013988.6750755,
+    "seen": 1796114502.6893806,
+    "ast_hash": "12a750b821f44212ac07a52cc70251af",
+    "semantic_hash": "12a750b821f44212ac07a52cc70251af"
+  },
+  "ipam_database_dump.py": {
+    "mtime": 1716284971.329381,
+    "seen": 1796114502.6893816,
+    "ast_hash": "92206975655bbc64b7bcc6ebd6ecc207",
+    "semantic_hash": "92206975655bbc64b7bcc6ebd6ecc207"
+  },
+  "ipam_db_merge.py": {
+    "mtime": 1715940797.4553754,
+    "seen": 1796114502.6893826,
+    "ast_hash": "e581834c9f312c690d9800ad1b1a3a6a",
+    "semantic_hash": "e581834c9f312c690d9800ad1b1a3a6a"
+  },
+  "logger.py": {
+    "mtime": 1703254035.3860323,
+    "seen": 1796114502.6893835,
+    "ast_hash": "e8f5d2f08bbe3f3f98b776849e65b834",
+    "semantic_hash": "e8f5d2f08bbe3f3f98b776849e65b834"
+  },
+  "main.py": {
+    "mtime": 1708342363.431655,
+    "seen": 1796114502.6893845,
+    "ast_hash": "2c3324863b0b7ec9cc6e213564f14c1f",
+    "semantic_hash": "2c3324863b0b7ec9cc6e213564f14c1f"
+  },
+  "models.py": {
+    "mtime": 1702024800.3493848,
+    "seen": 1796114502.6893854,
+    "ast_hash": "f2770a6fae2a74ee9016fc8fee5ddc02",
+    "semantic_hash": "f2770a6fae2a74ee9016fc8fee5ddc02"
+  },
+  "reports/__init__.py": {
+    "mtime": 1703082640.4934347,
+    "seen": 1796114502.6893866,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "reports/excel_wrapper.py": {
+    "mtime": 1710869252.3987331,
+    "seen": 1796114502.6893876,
+    "ast_hash": "d4aa3096587d143ace1db33d33c6f385",
+    "semantic_hash": "d4aa3096587d143ace1db33d33c6f385"
+  },
+  "scratchpad.py": {
+    "mtime": 1715763408.8720567,
+    "seen": 1796114502.6893885,
+    "ast_hash": "b77fb4c2beeea64f077272585aa0aaeb",
+    "semantic_hash": "b77fb4c2beeea64f077272585aa0aaeb"
+  },
+  "scratchpadOOP.py": {
+    "mtime": 1715763408.8760567,
+    "seen": 1796114502.6893895,
+    "ast_hash": "77faf01e84aa09dc00922c645a308551",
+    "semantic_hash": "77faf01e84aa09dc00922c645a308551"
+  },
+  "tests/__init__.py": {
+    "mtime": 1702024800.3493848,
+    "seen": 1796114502.6893907,
+    "ast_hash": "478d46ca2dd252f43de43546043e144e",
+    "semantic_hash": "478d46ca2dd252f43de43546043e144e"
+  },
+  "tests/test_graph.py": {
+    "mtime": 1702024800.3493848,
+    "seen": 1796114502.689392,
+    "ast_hash": "401009290ffa503b9c8beac011963cb7",
+    "semantic_hash": "401009290ffa503b9c8beac011963cb7"
+  },
+  "tests/test_main.py": {
+    "mtime": 1702024800.3493848,
+    "seen": 1796114502.6893928,
+    "ast_hash": "81ef7670e8208a77e43ca82c6068020a",
+    "semantic_hash": "81ef7670e8208a77e43ca82c6068020a"
+  },
+  ".grok/skills/speckit-analyze/SKILL.md": {
+    "mtime": 1796107101.9865718,
+    "seen": 1796114502.6893942,
+    "ast_hash": "fe755882067a3e6f1e3587fbf0027e99",
+    "semantic_hash": "fe755882067a3e6f1e3587fbf0027e99"
+  },
+  ".grok/skills/speckit-checklist/SKILL.md": {
+    "mtime": 1796107102.0055776,
+    "seen": 1796114502.6893954,
+    "ast_hash": "53d767771258fb112c5db1a1e8085126",
+    "semantic_hash": "53d767771258fb112c5db1a1e8085126"
+  },
+  ".grok/skills/speckit-clarify/SKILL.md": {
+    "mtime": 1796107101.990573,
+    "seen": 1796114502.6893964,
+    "ast_hash": "8f4bf435186ec1a0057be04ea083733b",
+    "semantic_hash": "8f4bf435186ec1a0057be04ea083733b"
+  },
+  ".grok/skills/speckit-constitution/SKILL.md": {
+    "mtime": 1796107101.9925735,
+    "seen": 1796114502.6893976,
+    "ast_hash": "2a82d14a2c8d75d40e10594a6083ef26",
+    "semantic_hash": "2a82d14a2c8d75d40e10594a6083ef26"
+  },
+  ".grok/skills/speckit-converge/SKILL.md": {
+    "mtime": 1796107101.9985754,
+    "seen": 1796114502.6893985,
+    "ast_hash": "d1f4208e73eb16e3f427a5bdc1a3554b",
+    "semantic_hash": "d1f4208e73eb16e3f427a5bdc1a3554b"
+  },
+  ".grok/skills/speckit-git-commit/SKILL.md": {
+    "mtime": 1796107102.2976656,
+    "seen": 1796114502.6893992,
+    "ast_hash": "b3b5452d7f4a384684f4d134977b7413",
+    "semantic_hash": "b3b5452d7f4a384684f4d134977b7413"
+  },
+  ".grok/skills/speckit-git-feature/SKILL.md": {
+    "mtime": 1796107102.292664,
+    "seen": 1796114502.6894004,
+    "ast_hash": "3069af30cbfdfbf1f3f33d298b478dba",
+    "semantic_hash": "3069af30cbfdfbf1f3f33d298b478dba"
+  },
+  ".grok/skills/speckit-git-initialize/SKILL.md": {
+    "mtime": 1796107102.2966652,
+    "seen": 1796114502.6894014,
+    "ast_hash": "d804449a9c3a341b222786ea1c128a5e",
+    "semantic_hash": "d804449a9c3a341b222786ea1c128a5e"
+  },
+  ".grok/skills/speckit-git-remote/SKILL.md": {
+    "mtime": 1796107102.295665,
+    "seen": 1796114502.689402,
+    "ast_hash": "77460848e4cc58010cc09600b956dd47",
+    "semantic_hash": "77460848e4cc58010cc09600b956dd47"
+  },
+  ".grok/skills/speckit-git-validate/SKILL.md": {
+    "mtime": 1796107102.2936645,
+    "seen": 1796114502.689403,
+    "ast_hash": "6ee059d2864efbbbd79afa79b36ed2f8",
+    "semantic_hash": "6ee059d2864efbbbd79afa79b36ed2f8"
+  },
+  ".grok/skills/speckit-implement/SKILL.md": {
+    "mtime": 1796107101.9955745,
+    "seen": 1796114502.6894042,
+    "ast_hash": "c91759ff1b37d67e464edf8a7a95459b",
+    "semantic_hash": "c91759ff1b37d67e464edf8a7a95459b"
+  },
+  ".grok/skills/speckit-plan/SKILL.md": {
+    "mtime": 1796107102.0015762,
+    "seen": 1796114502.6894052,
+    "ast_hash": "f836df990fc145c22f1567028bfdc057",
+    "semantic_hash": "f836df990fc145c22f1567028bfdc057"
+  },
+  ".grok/skills/speckit-specify/SKILL.md": {
+    "mtime": 1796107102.0095787,
+    "seen": 1796114502.6894062,
+    "ast_hash": "d6b279ccbbabf8bc2a57107cc5d7ae7f",
+    "semantic_hash": "d6b279ccbbabf8bc2a57107cc5d7ae7f"
+  },
+  ".grok/skills/speckit-tasks/SKILL.md": {
+    "mtime": 1796107102.0125797,
+    "seen": 1796114502.6894073,
+    "ast_hash": "2cb72ccc00ec249ff3ab0b58f419077b",
+    "semantic_hash": "2cb72ccc00ec249ff3ab0b58f419077b"
+  },
+  ".grok/skills/speckit-taskstoissues/SKILL.md": {
+    "mtime": 1796107102.0145802,
+    "seen": 1796114502.6894083,
+    "ast_hash": "0e1916695d58d1bf2fa4b3573ad6ca3b",
+    "semantic_hash": "0e1916695d58d1bf2fa4b3573ad6ca3b"
+  },
+  ".specify/extensions/git/README.md": {
+    "mtime": 1784734086.4945922,
+    "seen": 1796114502.689409,
+    "ast_hash": "f8e41d89eec69702bbd8f1acfde00c5f",
+    "semantic_hash": "f8e41d89eec69702bbd8f1acfde00c5f"
+  },
+  ".specify/extensions/git/commands/speckit.git.commit.md": {
+    "mtime": 1784734086.496592,
+    "seen": 1796114502.68941,
+    "ast_hash": "072a42b77ae4fc61ee2541fbdb9f191b",
+    "semantic_hash": "072a42b77ae4fc61ee2541fbdb9f191b"
+  },
+  ".specify/extensions/git/commands/speckit.git.feature.md": {
+    "mtime": 1784734086.4975922,
+    "seen": 1796114502.6894112,
+    "ast_hash": "518dcfd35c07b8df8c1cc3b64b91e5d3",
+    "semantic_hash": "518dcfd35c07b8df8c1cc3b64b91e5d3"
+  },
+  ".specify/extensions/git/commands/speckit.git.initialize.md": {
+    "mtime": 1784734086.4985921,
+    "seen": 1796114502.689412,
+    "ast_hash": "abb10d97270acaca3eb756e7ff69ba58",
+    "semantic_hash": "abb10d97270acaca3eb756e7ff69ba58"
+  },
+  ".specify/extensions/git/commands/speckit.git.remote.md": {
+    "mtime": 1784734086.499592,
+    "seen": 1796114502.689413,
+    "ast_hash": "eeafceb7d40fa71cd35a39d62842d74e",
+    "semantic_hash": "eeafceb7d40fa71cd35a39d62842d74e"
+  },
+  ".specify/extensions/git/commands/speckit.git.validate.md": {
+    "mtime": 1784734086.500592,
+    "seen": 1796114502.6894138,
+    "ast_hash": "16e0e699f777a00e3eab34031501af52",
+    "semantic_hash": "16e0e699f777a00e3eab34031501af52"
+  },
+  ".specify/memory/constitution.md": {
+    "mtime": 1796107102.0425887,
+    "seen": 1796114502.689415,
+    "ast_hash": "dcefb6b60e7cb3db2e966977b6f02f18",
+    "semantic_hash": "dcefb6b60e7cb3db2e966977b6f02f18"
+  },
+  ".specify/templates/checklist-template.md": {
+    "mtime": 1796107102.030585,
+    "seen": 1796114502.689416,
+    "ast_hash": "f3658c718343613cc4b5a9e45813ba38",
+    "semantic_hash": "f3658c718343613cc4b5a9e45813ba38"
+  },
+  ".specify/templates/constitution-template.md": {
+    "mtime": 1796107102.0295846,
+    "seen": 1796114502.689417,
+    "ast_hash": "dcefb6b60e7cb3db2e966977b6f02f18",
+    "semantic_hash": "dcefb6b60e7cb3db2e966977b6f02f18"
+  },
+  ".specify/templates/plan-template.md": {
+    "mtime": 1796107102.0295846,
+    "seen": 1796114502.689418,
+    "ast_hash": "311db0670c3d19d2f5b781de97529b79",
+    "semantic_hash": "311db0670c3d19d2f5b781de97529b79"
+  },
+  ".specify/templates/spec-template.md": {
+    "mtime": 1796107102.0285845,
+    "seen": 1796114502.6894188,
+    "ast_hash": "45ac8538bc1220324c9f0d610145b53f",
+    "semantic_hash": "45ac8538bc1220324c9f0d610145b53f"
+  },
+  ".specify/templates/tasks-template.md": {
+    "mtime": 1796107102.0315852,
+    "seen": 1796114502.6894197,
+    "ast_hash": "f8b4f62d384defa0a559bdbbaacb0540",
+    "semantic_hash": "f8b4f62d384defa0a559bdbbaacb0540"
+  },
+  "ipam_database_dump.md": {
+    "mtime": 1715763408.8720567,
+    "seen": 1796114502.6894207,
+    "ast_hash": "19ad6c1e3ac59c10407f452906950042",
+    "semantic_hash": "19ad6c1e3ac59c10407f452906950042"
+  },
+  "requirements.txt": {
+    "mtime": 1703071774.3364246,
+    "seen": 1796114502.6894217,
+    "ast_hash": "d9618e34992e61a47cb9315ef19b3fb7",
+    "semantic_hash": "d9618e34992e61a47cb9315ef19b3fb7"
+  }
+}

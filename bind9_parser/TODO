@@ -1,0 +1,9 @@
+
+No pressure there but the following needs to be implemented.
+
+It is just a low priority.
+
+- Convert parse_bind9 into a Python class module
+  - Need to incorporate ParseElement action functions into a class-based one
+    - How to deal with func(--> self <--, ...)
+

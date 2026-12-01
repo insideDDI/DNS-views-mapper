@@ -1,0 +1,6 @@
+host: grid.example.com
+username: mapper
+password: replace-me
+wapi_version: "2.15"
+verify_ssl: true
+database_url: sqlite:///database.db

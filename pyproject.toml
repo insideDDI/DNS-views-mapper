@@ -1,0 +1,67 @@
+[tool.poetry]
+name = "dns-views-map"
+version = "0.1.0"
+description = "DNS View mapping to graphs"
+authors = ["Lukasz Lastowski <lukasz@lastowski.com.pl>"]
+
+[tool.poetry.dependencies]
+python = "^3.10"
+pydantic = "^1.10.4"
+ipaddress = "^1.0.23"
+structlog = "^22.3.0"
+SQLAlchemy = "^2.0.1"
+flake8 = "^6.0.0"
+pydocstyle = "^6.3.0"
+mypy = "^1.0.0"
+Jinja2 = "^3.1.2"
+tox = "^4.4.6"
+insights-core = "^3.1.16"
+fqdn = "^1.5.1"
+bind9-parser = "^0.9.8"
+graphviz = "^0.20.1"
+alembic = "^1.10.4"
+
+[tool.poetry.dev-dependencies]
+ipython = "^8.9.0"
+pudb = "^2022.1.3"
+ruff = "^0.0.259"
+fqdn = "^1.5.1"
+
+[build-system]
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+
+[tool.tox]
+legacy_tox_ini = """
+
+    [tox]
+    skipsdist=True
+    envlist = py311,ruff,pydocstyle,mypy
+
+    [testenv]
+    app = dns_view_mapper
+    setenv = VIRTUAL_ENV={envdir}
+    envdir = {toxinidir}/.tox/py3
+    deps =
+        poetry
+    sitepackages = false
+    commands =
+        poetry install -v
+    allowlist_externals = mypy
+                          pydocstyle
+                          ruff
+
+    [testenv:ruff]
+    commands = ruff {[testenv]app}
+
+    [testenv:pydocstyle]
+    commands = pydocstyle {[testenv]app}
+
+    [pydocstyle]
+    convention = numpy
+
+    [testenv:mypy]
+    commands = mypy {[testenv]app}
+"""
+
