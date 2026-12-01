@@ -85,6 +85,7 @@ class ChartMapper:
         self.assigned_names: set[str] = set()
         self.seen_view_names: set[str] = set()
         self.view_ids: dict[tuple[str, str], int] = {}
+        self.ns_groups: dict[str, dict[str, list[str]]] = {}
         self._counted_servers: set[str] = set()
         self._counted_views: set[tuple[str, str]] = set()
         self._counted_zones: set[tuple[int, str, str]] = set()
@@ -116,6 +117,7 @@ class ChartMapper:
         self._consume(client, "member:dns", self._store_member_dns)
         self._consume(client, "view", self._store_view)
         self._finish_views()
+        self._consume(client, "nsgroup", self._store_nsgroup)
         self._consume(client, "zone_auth", self._store_zone_auth)
         self._consume(client, "zone_forward", self._store_zone_forward)
         self.session.commit()
@@ -242,8 +244,26 @@ class ChartMapper:
             self._counted_views.add(key)
             self.stats.views += 1
 
+    def _store_nsgroup(self, group: dict) -> None:
+        """Remember an authoritative name-server group's members."""
+        name = _text(group.get("name"))
+        if not name:
+            self.stats.skipped += 1
+            logging.info("skipped ns group with an empty name")
+            return
+        self.ns_groups[_fold(name)] = {
+            "primary": _names(group.get("grid_primary")),
+            "secondary": _names(group.get("grid_secondaries")),
+            "external": _external_addresses(group.get("external_primaries")),
+        }
+
     def _store_zone_auth(self, zone: dict) -> None:
-        """Place an authoritative zone on primary and secondary members."""
+        """Place an authoritative zone on primary and secondary members.
+
+        A zone name-server group is resolved to that group's grid primary
+        and grid secondary members. A primary member is stored as master.
+        A secondary member is stored as slave.
+        """
         fqdn = _text(zone.get("fqdn"))
         view_name = _text(zone.get("view"))
         if not fqdn or not view_name:
@@ -262,10 +282,9 @@ class ChartMapper:
                 view_name,
             )
             return
-        primary = {_fold(name) for name in _names(zone.get("grid_primary"))}
-        secondary = {
-            _fold(name) for name in _names(zone.get("grid_secondaries"))
-        }
+        primary_names, secondary_names, external = self._zone_roles(zone)
+        primary = {_fold(name) for name in primary_names}
+        secondary = {_fold(name) for name in secondary_names}
         placed = False
         for host in hosts:
             folded = _fold(host)
@@ -282,9 +301,9 @@ class ChartMapper:
                 placed = True
             elif folded in secondary:
                 masters: list[str] = []
-                for primary_name in _names(zone.get("grid_primary")):
+                for primary_name in primary_names:
                     masters.extend(self._addresses_for_name(primary_name))
-                masters.extend(_external_addresses(zone.get("external_primaries")))
+                masters.extend(external)
                 self._store_zone(
                     host,
                     view_name,
@@ -301,6 +320,31 @@ class ChartMapper:
                 "skipped authoritative zone %s with no primary or secondary",
                 fqdn,
             )
+
+    def _zone_roles(self, zone: dict) -> tuple[list[str], list[str], list[str]]:
+        """Return primary names, secondary names, and external primary addresses.
+
+        Names on the zone are combined with the members of its ``ns_group``.
+        """
+        primary_names = _names(zone.get("grid_primary"))
+        secondary_names = _names(zone.get("grid_secondaries"))
+        external = _external_addresses(zone.get("external_primaries"))
+        group_name = _text(zone.get("ns_group"))
+        if not group_name:
+            return primary_names, secondary_names, external
+        group = self.ns_groups.get(_fold(group_name))
+        if group is None:
+            logging.info(
+                "ns group %s for zone %s was not imported",
+                group_name,
+                _text(zone.get("fqdn")),
+            )
+            return primary_names, secondary_names, external
+        return (
+            _unique(primary_names + group["primary"]),
+            _unique(secondary_names + group["secondary"]),
+            _unique(external + group["external"]),
+        )
 
     def _store_zone_forward(self, zone: dict) -> None:
         """Place a forward zone on the members that forward it."""

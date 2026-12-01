@@ -16,7 +16,7 @@ from graph import (
     NodeType,
     publish_servers_and_views,
     )
-from models import Base, DnsServer, DnsView, IPAddress
+from models import Base, DnsServer, DnsView, IPAddress, Zone, ZoneType
 import logger
 
 logger.configure()
@@ -144,9 +144,27 @@ class DotRendererTest(TestCase):
         db.add(server)
         db.add(other)
         db.flush()
-        db.add(DnsView(name='internal', server_id=server.id))
-        db.add(DnsView(name='external', server_id=other.id))
+        internal = DnsView(name='internal', server_id=server.id)
+        external = DnsView(name='external', server_id=other.id)
+        db.add(internal)
+        db.add(external)
         db.add(DnsView(name='orphan'))
+        db.flush()
+        db.add(Zone(
+            name='example.com',
+            dns_view_id=internal.id,
+            zone_type=ZoneType.master,
+        ))
+        db.add(Zone(
+            name='corp.example',
+            dns_view_id=internal.id,
+            zone_type=ZoneType.forward,
+        ))
+        db.add(Zone(
+            name='example.com',
+            dns_view_id=external.id,
+            zone_type=ZoneType.slave,
+        ))
         db.commit()
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'servers-views.dot'
@@ -160,4 +178,9 @@ class DotRendererTest(TestCase):
         self.assertIn('internal', text)
         self.assertIn('external', text)
         self.assertIn('orphan', text)
+        self.assertIn('example.com', text)
+        self.assertIn('[label=master]', text)
+        self.assertIn('[label=slave]', text)
+        self.assertIn('shape=folder', text)
+        self.assertNotIn('corp.example', text)
         self.assertIn('->', text)

@@ -177,7 +177,10 @@ class DotRenderer(Renderer):
                 shape=DotRenderer._shapes.get(node.node_type, "box"),
             )
         for edge in g.edges:
-            graph.edge(edge.source, edge.destination)
+            if edge.label:
+                graph.edge(edge.source, edge.destination, label=edge.label)
+            else:
+                graph.edge(edge.source, edge.destination)
         return graph.source
 
 
@@ -555,19 +558,60 @@ def _server_label(server: DnsServer) -> str:
     return name + "\n" + "\n".join(addresses)
 
 
+def _zone_role(zone: Zone) -> str:
+    """Return the stored zone role, such as master or slave."""
+    zone_type = zone.zone_type
+    if hasattr(zone_type, "value"):
+        return zone_type.value
+    return str(zone_type)
+
+
+def _add_authoritative_zones(
+    chart: Graph, database, view_node_id: str, view_id: int
+) -> None:
+    """Add master and slave zones that belong to one view."""
+    zones = database.scalars(
+        select(Zone).filter(
+            Zone.dns_view_id == view_id,
+            Zone.zone_type.in_((ZoneType.master, ZoneType.slave)),
+        )
+    ).all()
+    for zone in zones:
+        destination = f"dns_zone_{zone.id}"
+        role = _zone_role(zone)
+        chart.add_node(
+            Node(
+                name=f"{role}\n{zone.name or destination}",
+                id=destination,
+                address=[],
+                node_type=NodeType.zone,
+            )
+        )
+        chart.add_edge(
+            Edge(
+                source=view_node_id,
+                destination=destination,
+                label=role,
+                etype="-->",
+                weight=1,
+            )
+        )
+
+
 def publish_servers_and_views(
     path: str = "servers-views.dot",
     server_id: Optional[int] = None,
     db=None,
 ) -> str:
-    """Write one DOT graph of every DNS server and the views it serves.
+    """Write one DOT graph of servers, views, and authoritative zones.
 
     Parameters
     ----------
     path
         Destination file. The default is ``servers-views.dot``.
     server_id
-        When set, only that server and its views are included.
+        When set, only that server, its views, and its authoritative zones
+        are included.
     db
         SQLAlchemy session. The default is the mapper database session.
 
@@ -613,6 +657,7 @@ def publish_servers_and_views(
                     weight=1,
                 )
             )
+            _add_authoritative_zones(chart, database, destination, view.id)
     if server_id is None:
         orphans = database.scalars(
             select(DnsView).filter(DnsView.server_id.is_(None))
@@ -627,15 +672,19 @@ def publish_servers_and_views(
                     node_type=NodeType.view,
                 )
             )
+            _add_authoritative_zones(chart, database, destination, view.id)
     chart.render("dot")
     chart.save(path)
     return chart.rendered_graph
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    """Publish a DOT graph of all DNS servers and views."""
+    """Publish a DOT graph of DNS servers, views, and authoritative zones."""
     parser = argparse.ArgumentParser(
-        description="Publish a Graphviz DOT graph of DNS servers and views"
+        description=(
+            "Publish a Graphviz DOT graph of DNS servers, views, "
+            "and authoritative zones"
+        )
     )
     parser.add_argument(
         "--output",

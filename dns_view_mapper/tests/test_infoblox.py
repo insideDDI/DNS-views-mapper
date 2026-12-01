@@ -32,8 +32,8 @@ def _documents():
     Returns
     -------
     dict
-        Recorded ``member``, ``member:dns``, ``view``, ``zone_auth``, and
-        ``zone_forward`` documents.
+        Recorded ``member``, ``member:dns``, ``view``, ``nsgroup``,
+        ``zone_auth``, and ``zone_forward`` documents.
     """
     return {
         "member": [
@@ -116,6 +116,16 @@ def _documents():
             {"name": "internal", "use_forwarders": False, "forwarders": []},
             {"name": "orphan", "use_forwarders": False},
         ],
+        "nsgroup": [
+            {
+                "name": "group-a",
+                "grid_primary": [{"name": "dns1.example.com"}],
+                "grid_secondaries": [{"name": "dns2.example.com"}],
+                "external_primaries": [
+                    {"address": "203.0.113.9", "tsig_key": "do-not-store"}
+                ],
+            }
+        ],
         "zone_auth": [
             {
                 "fqdn": "example.com",
@@ -156,6 +166,14 @@ def _documents():
                 "grid_primary": [],
                 "grid_secondaries": [],
                 "ns_group": "group-a",
+            },
+            {
+                "fqdn": "missing-group.com",
+                "view": "default",
+                "zone_format": "FORWARD",
+                "grid_primary": [],
+                "grid_secondaries": [],
+                "ns_group": "missing-group",
             },
         ],
         "zone_forward": [
@@ -379,8 +397,22 @@ class InfobloxMappingTest(unittest.TestCase):
         self.assertIsNone(
             self.session.query(Zone).filter(Zone.name == "other.com").one_or_none()
         )
+        ns_primary = self._zone("dns1.example.com", "default", "ns-only.com")
+        ns_secondary = self._zone("dns2.example.com", "default", "ns-only.com")
+        self.assertEqual(_enum(ns_primary.zone_type), "master")
+        self.assertEqual(
+            self._zone_addresses(ns_primary),
+            {"10.1.0.1", "2001:db8::1", "10.1.0.2"},
+        )
+        self.assertEqual(_enum(ns_secondary.zone_type), "slave")
+        self.assertEqual(
+            self._zone_addresses(ns_secondary),
+            {"10.1.0.1", "2001:db8::1", "10.1.0.2", "203.0.113.9"},
+        )
         self.assertIsNone(
-            self.session.query(Zone).filter(Zone.name == "ns-only.com").one_or_none()
+            self.session.query(Zone)
+            .filter(Zone.name == "missing-group.com")
+            .one_or_none()
         )
         forwarded = self._zone("dns1.example.com", "default", "corp.example")
         self.assertEqual(_enum(forwarded.zone_type), "forward")

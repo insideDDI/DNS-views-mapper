@@ -25,8 +25,9 @@ RETURN_FIELDS = {
     ),
     "zone_auth": (
         "fqdn,view,zone_format,disable,grid_primary,grid_secondaries,"
-        "external_primaries"
+        "external_primaries,ns_group"
     ),
+    "nsgroup": "name,grid_primary,grid_secondaries,external_primaries",
     "zone_forward": (
         "fqdn,view,zone_format,disable,forward_to,forwarding_servers"
     ),
@@ -60,7 +61,7 @@ class WapiError(Exception):
 
 
 class WapiClient:
-    """Read the five chart collections from one grid.
+    """Read the chart collections from one grid.
 
     Parameters
     ----------
@@ -113,8 +114,8 @@ class WapiClient:
         Parameters
         ----------
         object_name : str
-            One of ``member``, ``member:dns``, ``view``, ``zone_auth``,
-            or ``zone_forward``.
+            One of ``member``, ``member:dns``, ``view``, ``nsgroup``,
+            ``zone_auth``, or ``zone_forward``.
 
         Yields
         ------
