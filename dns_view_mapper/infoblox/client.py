@@ -24,7 +24,8 @@ RETURN_FIELDS = {
     ),
     "view": (
         "name,is_default,disable,match_clients,match_destinations,"
-        "use_forwarders,forwarders,forward_only"
+        "use_forwarders,forwarders,forward_only,"
+        "use_root_name_server,root_name_server_type,custom_root_name_servers"
     ),
     "zone_auth": (
         "fqdn,view,zone_format,disable,grid_primary,grid_secondaries,"

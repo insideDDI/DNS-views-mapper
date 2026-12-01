@@ -115,8 +115,34 @@ def _documents():
                 "match_destinations": [
                     {"address": "192.0.2.1", "permission": "ALLOW"}
                 ],
+                "use_root_name_server": False,
+                "root_name_server_type": "CUSTOM",
+                "custom_root_name_servers": [
+                    {
+                        "name": "ignored.example",
+                        "address": "203.0.113.1",
+                        "tsig_key": "do-not-store",
+                    }
+                ],
             },
-            {"name": "internal", "use_forwarders": False, "forwarders": []},
+            {
+                "name": "internal",
+                "use_forwarders": False,
+                "forwarders": [],
+                "use_root_name_server": True,
+                "root_name_server_type": "CUSTOM",
+                "custom_root_name_servers": [
+                    {
+                        "name": "ns1.internal.example",
+                        "address": "198.51.100.53",
+                        "tsig_key": "do-not-store",
+                    },
+                    {
+                        "name": "ns2.internal.example",
+                        "address": "2001:db8::53",
+                    },
+                ],
+            },
             {"name": "orphan", "use_forwarders": False},
         ],
         "nsgroup": [
@@ -377,11 +403,46 @@ class InfobloxMappingTest(unittest.TestCase):
         }
         self.assertEqual(member_forwarders, {"198.51.100.50"})
         self.assertNotIn("198.51.100.50", forwarders)
+        self.assertIsNone(default.root_name_servers)
+        self.assertEqual(
+            internal.root_name_servers,
+            "ns1.internal.example 198.51.100.53, "
+            "ns2.internal.example 2001:db8::53",
+        )
+        self.assertNotIn("do-not-store", internal.root_name_servers)
         stored_addresses = [
             row.address for row in self.session.query(ViewIPAddress)
         ]
         self.assertNotIn("do-not-store", stored_addresses)
         self.assertNotIn("192.0.2.99", stored_addresses)
+        stored_roots = [
+            row.root_name_servers or ""
+            for row in self.session.query(DnsView)
+        ]
+        self.assertNotIn("ignored.example", " ".join(stored_roots))
+        self.assertNotIn("do-not-store", " ".join(stored_roots))
+
+    def test_root_name_servers_follow_the_view_setting(self):
+        """A later load stores Internet roots and clears a dropped override."""
+        self.load()
+        for view in self.documents["view"]:
+            if view["name"] == "default":
+                view["use_root_name_server"] = True
+                view["root_name_server_type"] = "INTERNET"
+            if view["name"] == "internal":
+                view["use_root_name_server"] = False
+        self.load()
+        self.assertEqual(
+            self.view("dns1.example.com", "default").root_name_servers,
+            "INTERNET",
+        )
+        self.assertEqual(
+            self.view("dns2.example.com", "default").root_name_servers,
+            "INTERNET",
+        )
+        self.assertIsNone(
+            self.view("dns1.example.com", "internal").root_name_servers
+        )
 
     def test_authoritative_and_forward_zones(self):
         _mapper, stats = self.load()

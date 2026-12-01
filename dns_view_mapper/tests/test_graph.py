@@ -214,6 +214,7 @@ class DotRendererTest(TestCase):
         self.assertIn('rankdir=LR', text)
         self.assertIn('rank=same', text)
         self.assertNotIn('corp.example', text)
+        self.assertNotIn('root name servers', text)
         self.assertIn('->', text)
 
     def test_server_graph_includes_every_zone(self):
@@ -300,3 +301,42 @@ class DotRendererTest(TestCase):
         self.assertIn('198.51.100.50', text)
         self.assertIn('[label="forward all"]', text)
         self.assertIn('shape=rectangle', text)
+
+    def test_root_name_servers_are_drawn_when_set(self):
+        """A view root name server list is drawn, and an unset view is not."""
+        engine = create_engine('sqlite://')
+        Base.metadata.create_all(engine)
+        db = Session(engine)
+        server = DnsServer(name='dns1')
+        db.add(server)
+        db.flush()
+        custom = DnsView(
+            name='internal',
+            server_id=server.id,
+            root_name_servers=(
+                'ns1.internal.example 198.51.100.53, '
+                'ns2.internal.example 2001:db8::53'
+            ),
+        )
+        internet = DnsView(
+            name='external',
+            server_id=server.id,
+            root_name_servers='INTERNET',
+        )
+        plain = DnsView(name='default', server_id=server.id)
+        db.add(custom)
+        db.add(internet)
+        db.add(plain)
+        db.commit()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'servers-views.dot'
+            text = publish_servers_and_views(str(path), db=db)
+        db.close()
+        self.assertIn('root name servers', text)
+        self.assertIn('[label="root name servers"]', text)
+        self.assertIn('ns1.internal.example', text)
+        self.assertIn('198.51.100.53', text)
+        self.assertIn('ns2.internal.example', text)
+        self.assertIn('2001:db8::53', text)
+        self.assertIn('Internet root name servers', text)
+        self.assertEqual(text.count('[label="root name servers"]'), 2)

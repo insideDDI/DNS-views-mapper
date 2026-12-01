@@ -112,6 +112,9 @@ class DnsView(Base):
     # True when this view forwards all queries. Set from the member when
     # the member overrides forwarders and does not let the view replace them.
     forward_only = Column(Boolean, nullable=True)
+    # Set only when the view overrides root name servers. INTERNET, or
+    # "name address" pairs joined by ", ". Null when the view does not set it.
+    root_name_servers = Column(String, nullable=True)
     zones = relationship("Zone", back_populates="dns_view")
 
     def __repr__(self):

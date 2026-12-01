@@ -256,6 +256,7 @@ class ChartMapper:
             self._set_forward_only(row, forward_all)
         else:
             self._set_forward_only(row, False)
+        self._set_root_name_servers(row, _root_name_servers(view))
         key = (host, name)
         if key not in self._counted_views:
             self._counted_views.add(key)
@@ -266,6 +267,13 @@ class ChartMapper:
         if bool(row.forward_only) == enabled:
             return
         row.forward_only = enabled
+        self._mutated = True
+
+    def _set_root_name_servers(self, row: DnsView, value: str | None) -> None:
+        """Store this view's root name servers, or clear them."""
+        if row.root_name_servers == value:
+            return
+        row.root_name_servers = value
         self._mutated = True
 
     def _store_nsgroup(self, group: dict) -> None:
@@ -731,6 +739,43 @@ def _text(value) -> str:
 def _fold(value: str) -> str:
     """Compare host names without case differences."""
     return value.casefold()
+
+
+def _root_name_servers(view: dict) -> str | None:
+    """Return the view root name server setting, or None when unset.
+
+    The view must set ``use_root_name_server``. ``INTERNET`` means the
+    Internet root servers. A custom list is ``name address`` pairs joined
+    by ``", "``. TSIG material is dropped.
+    """
+    if not _is_true(view.get("use_root_name_server")):
+        return None
+    kind = _text(view.get("root_name_server_type")).upper()
+    if kind == "INTERNET":
+        return "INTERNET"
+    servers = []
+    for item in _as_list(view.get("custom_root_name_servers")):
+        label = _root_server_label(item)
+        if label and label not in servers:
+            servers.append(label)
+    if servers:
+        return ", ".join(servers)
+    if kind == "CUSTOM":
+        return None
+    return "INTERNET"
+
+
+def _root_server_label(item) -> str:
+    """Return ``name address`` for one custom root name server."""
+    if isinstance(item, str):
+        return item.strip()
+    if not isinstance(item, dict):
+        return ""
+    name = _text(item.get("name"))
+    address = _text(item.get("address"))
+    if name and address:
+        return f"{name} {address}"
+    return name or address
 
 
 def _is_true(value) -> bool:

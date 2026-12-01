@@ -688,6 +688,74 @@ def _add_forward_targets(
         )
 
 
+def _add_root_name_servers(chart: Graph, view_node_id: str, view: DnsView) -> None:
+    """Draw root name servers when the view sets them."""
+    raw = (view.root_name_servers or "").strip()
+    if not raw:
+        return
+    group = f"root_name_servers_{view.id}"
+    if raw == "INTERNET":
+        chart.add_node(
+            Node(
+                name="Internet root name servers",
+                id=group,
+                address=[],
+                node_type=NodeType.zone,
+            )
+        )
+        chart.add_edge(
+            Edge(
+                source=view_node_id,
+                destination=group,
+                label="root name servers",
+                etype="-->",
+                weight=1,
+            )
+        )
+        return
+    chart.add_node(
+        Node(
+            name="root name servers",
+            id=group,
+            address=[],
+            node_type=NodeType.zone,
+        )
+    )
+    chart.add_edge(
+        Edge(
+            source=view_node_id,
+            destination=group,
+            label="root name servers",
+            etype="-->",
+            weight=1,
+        )
+    )
+    for index, item in enumerate(raw.split(", ")):
+        label = item.strip()
+        if not label:
+            continue
+        name, separator, address = label.partition(" ")
+        if separator and address:
+            label = f"{name}\n{address}"
+        chart.add_node(
+            Node(
+                name=label,
+                id=f"root_ns_{view.id}_{index}",
+                address=[],
+                node_type=NodeType.helper,
+            )
+        )
+        chart.add_edge(
+            Edge(
+                source=group,
+                destination=f"root_ns_{view.id}_{index}",
+                label=None,
+                etype="-->",
+                weight=1,
+            )
+        )
+
+
 def _add_member_forwarding(
     chart: Graph, database, view_node_id: str, view: DnsView
 ) -> None:
@@ -806,6 +874,7 @@ def publish_servers_and_views(
                 )
             )
             _add_member_forwarding(chart, database, destination, view)
+            _add_root_name_servers(chart, destination, view)
             _add_zones(
                 chart,
                 database,
@@ -828,6 +897,7 @@ def publish_servers_and_views(
                 )
             )
             _add_member_forwarding(chart, database, destination, view)
+            _add_root_name_servers(chart, destination, view)
             _add_zones(
                 chart,
                 database,
