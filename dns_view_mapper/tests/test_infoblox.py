@@ -80,6 +80,9 @@ def _documents():
                 "enable_dns": True,
                 "ipv4addr": "10.1.0.1",
                 "views": ["default", "internal"],
+                "use_forwarders": True,
+                "forwarders": ["198.51.100.50"],
+                "forward_only": True,
             },
             {
                 "host_name": "dns2.example.com",
@@ -362,6 +365,18 @@ class InfobloxMappingTest(unittest.TestCase):
             )
         }
         self.assertEqual(forwarders, {"192.0.2.53"})
+        self.assertFalse(bool(default.forward_only))
+        internal = self.view("dns1.example.com", "internal")
+        self.assertTrue(bool(internal.forward_only))
+        member_forwarders = {
+            row.address
+            for row in self.session.query(ViewIPAddress).filter(
+                ViewIPAddress.view_id == internal.id,
+                ViewIPAddress.address_type == "forwarder",
+            )
+        }
+        self.assertEqual(member_forwarders, {"198.51.100.50"})
+        self.assertNotIn("198.51.100.50", forwarders)
         stored_addresses = [
             row.address for row in self.session.query(ViewIPAddress)
         ]

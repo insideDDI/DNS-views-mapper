@@ -17,7 +17,17 @@ from graph import (
     NodeType,
     publish_servers_and_views,
     )
-from models import Base, DnsServer, DnsView, IPAddress, Zone, ZoneType
+from models import (
+    Base,
+    DnsServer,
+    DnsView,
+    IPAddress,
+    IPType,
+    ViewIPAddress,
+    Zone,
+    ZoneIPAddress,
+    ZoneType,
+)
 import logger
 
 logger.configure()
@@ -200,6 +210,7 @@ class DotRendererTest(TestCase):
         self.assertIn('[label=master]', text)
         self.assertIn('[label=slave]', text)
         self.assertIn('shape=folder', text)
+        self.assertIn('shape=rectangle', text)
         self.assertIn('rankdir=LR', text)
         self.assertIn('rank=same', text)
         self.assertNotIn('corp.example', text)
@@ -225,10 +236,17 @@ class DotRendererTest(TestCase):
             dns_view_id=internal.id,
             zone_type=ZoneType.master,
         ))
-        db.add(Zone(
+        forward = Zone(
             name='corp.example',
             dns_view_id=internal.id,
             zone_type=ZoneType.forward,
+        )
+        db.add(forward)
+        db.flush()
+        db.add(ZoneIPAddress(
+            address='198.51.100.1',
+            zone_id=forward.id,
+            type=IPType.forwarder,
         ))
         db.add(Zone(
             name='other.example',
@@ -248,6 +266,37 @@ class DotRendererTest(TestCase):
         self.assertIn('example.com', text)
         self.assertIn('corp.example', text)
         self.assertIn('[label=forward]', text)
+        self.assertIn('198.51.100.1', text)
+        self.assertIn('-> "198.51.100.1"', text)
+        self.assertIn('shape=rectangle', text)
         self.assertNotIn('dns2', text)
         self.assertNotIn('other.example', text)
         self.assertIn('rankdir=LR', text)
+
+    def test_forward_all_draws_target_addresses(self):
+        """A member forward-all flag draws that node and its forwarder."""
+        engine = create_engine('sqlite://')
+        Base.metadata.create_all(engine)
+        db = Session(engine)
+        server = DnsServer(name='dns1')
+        db.add(server)
+        db.flush()
+        view = DnsView(
+            name='default', server_id=server.id, forward_only=True
+        )
+        db.add(view)
+        db.flush()
+        db.add(ViewIPAddress(
+            address='198.51.100.50',
+            view_id=view.id,
+            address_type=IPType.forwarder,
+        ))
+        db.commit()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'servers-views.dot'
+            text = publish_servers_and_views(str(path), db=db)
+        db.close()
+        self.assertIn('forward all', text)
+        self.assertIn('198.51.100.50', text)
+        self.assertIn('[label="forward all"]', text)
+        self.assertIn('shape=rectangle', text)

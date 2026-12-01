@@ -9,7 +9,7 @@ from sqlalchemy import (
     Integer,
     String,
     ForeignKey,
-    BigInteger
+    Boolean,
 )
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import (
@@ -109,6 +109,9 @@ class DnsView(Base):
     name = Column(String)
     # server = relationship('DnsServer')
     server_id = Column(Integer, ForeignKey('dns_server.id'))
+    # True when this view forwards all queries. Set from the member when
+    # the member overrides forwarders and does not let the view replace them.
+    forward_only = Column(Boolean, nullable=True)
     zones = relationship("Zone", back_populates="dns_view")
 
     def __repr__(self):

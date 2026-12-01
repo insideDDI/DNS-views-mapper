@@ -149,10 +149,10 @@ class DotRenderer(Renderer):
     format = "dot"
 
     _shapes = {
-        NodeType.server: "box",
+        NodeType.server: "rectangle",
         NodeType.view: "ellipse",
         NodeType.zone: "folder",
-        NodeType.helper: "plaintext",
+        NodeType.helper: "ellipse",
     }
 
     @staticmethod
@@ -181,6 +181,7 @@ class DotRenderer(Renderer):
             NodeType.server: "source",
             NodeType.view: "same",
             NodeType.zone: "same",
+            NodeType.helper: "same",
         }
         for node_type, nodes in DotRenderer._columns(g):
             with graph.subgraph() as column:
@@ -203,16 +204,22 @@ class DotRenderer(Renderer):
         """Return server, view, and zone columns that contain nodes.
 
         Servers are the left column. Views are the next column to the right.
-        Zones, when present, are the right-hand column.
+        Zones are the next column. Forward-target addresses are on the right.
         """
         grouped = {
             NodeType.server: [],
             NodeType.view: [],
             NodeType.zone: [],
+            NodeType.helper: [],
         }
         for node in g.nodes:
             grouped.setdefault(node.node_type, []).append(node)
-        order = (NodeType.server, NodeType.view, NodeType.zone)
+        order = (
+            NodeType.server,
+            NodeType.view,
+            NodeType.zone,
+            NodeType.helper,
+        )
         return [
             (node_type, grouped[node_type])
             for node_type in order
@@ -644,6 +651,96 @@ def _add_zones(
                 weight=1,
             )
         )
+        if role == "forward":
+            _add_forward_targets(chart, database, destination, zone.id)
+
+
+def _add_forward_targets(
+    chart: Graph, database, zone_node_id: str, zone_id: int
+) -> None:
+    """Add one node per forward-target address and an edge from the zone.
+
+    The node id and the label are the address.
+    """
+    rows = database.scalars(
+        select(ZoneIPAddress).filter(ZoneIPAddress.zone_id == zone_id)
+    ).all()
+    for row in rows:
+        address = (row.address or "").strip()
+        if not address:
+            continue
+        chart.add_node(
+            Node(
+                name=address,
+                id=address,
+                address=[],
+                node_type=NodeType.helper,
+            )
+        )
+        chart.add_edge(
+            Edge(
+                source=zone_node_id,
+                destination=address,
+                label=None,
+                etype="-->",
+                weight=1,
+            )
+        )
+
+
+def _add_member_forwarding(
+    chart: Graph, database, view_node_id: str, view: DnsView
+) -> None:
+    """Draw member or view default forwarders, and forward-all when set."""
+    rows = database.scalars(
+        select(ViewIPAddress).filter(
+            ViewIPAddress.view_id == view.id,
+            ViewIPAddress.address_type == IPType.forwarder,
+        )
+    ).all()
+    addresses = []
+    for row in rows:
+        address = (row.address or "").strip()
+        if address and address not in addresses:
+            addresses.append(address)
+    source = view_node_id
+    if view.forward_only:
+        source = f"forward_all_{view.id}"
+        chart.add_node(
+            Node(
+                name="forward all",
+                id=source,
+                address=[],
+                node_type=NodeType.zone,
+            )
+        )
+        chart.add_edge(
+            Edge(
+                source=view_node_id,
+                destination=source,
+                label="forward all",
+                etype="-->",
+                weight=1,
+            )
+        )
+    for address in addresses:
+        chart.add_node(
+            Node(
+                name=address,
+                id=address,
+                address=[],
+                node_type=NodeType.helper,
+            )
+        )
+        chart.add_edge(
+            Edge(
+                source=source,
+                destination=address,
+                label=None,
+                etype="-->",
+                weight=1,
+            )
+        )
 
 
 def publish_servers_and_views(
@@ -708,6 +805,7 @@ def publish_servers_and_views(
                     weight=1,
                 )
             )
+            _add_member_forwarding(chart, database, destination, view)
             _add_zones(
                 chart,
                 database,
@@ -729,6 +827,7 @@ def publish_servers_and_views(
                     node_type=NodeType.view,
                 )
             )
+            _add_member_forwarding(chart, database, destination, view)
             _add_zones(
                 chart,
                 database,

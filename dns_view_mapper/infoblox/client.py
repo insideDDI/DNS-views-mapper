@@ -18,10 +18,13 @@ from infoblox.config import Connection
 
 RETURN_FIELDS = {
     "member": "host_name,vip_setting,ipv6_setting,additional_ip_list",
-    "member:dns": "host_name,ipv4addr,ipv6addr,enable_dns,views",
+    "member:dns": (
+        "host_name,ipv4addr,ipv6addr,enable_dns,views,"
+        "use_forwarders,forwarders,forward_only"
+    ),
     "view": (
         "name,is_default,disable,match_clients,match_destinations,"
-        "use_forwarders,forwarders"
+        "use_forwarders,forwarders,forward_only"
     ),
     "zone_auth": (
         "fqdn,view,zone_format,disable,grid_primary,grid_secondaries,"

@@ -86,6 +86,7 @@ class ChartMapper:
         self.seen_view_names: set[str] = set()
         self.view_ids: dict[tuple[str, str], int] = {}
         self.ns_groups: dict[str, dict[str, list[str]]] = {}
+        self.member_forwarding: dict[str, tuple[list[str], bool]] = {}
         self._counted_servers: set[str] = set()
         self._counted_views: set[tuple[str, str]] = set()
         self._counted_zones: set[tuple[int, str, str]] = set()
@@ -179,6 +180,14 @@ class ChartMapper:
         self._add_server_addresses(self.server_ids[host], host, extra)
         if not _is_true(row.get("enable_dns")):
             return
+        if _is_true(row.get("use_forwarders")):
+            addresses = [
+                _address_of(item) for item in _as_list(row.get("forwarders"))
+            ]
+            self.member_forwarding[host] = (
+                _unique(addresses),
+                _is_true(row.get("forward_only")),
+            )
         for view_name in _as_list(row.get("views")):
             name = _text(view_name)
             if not name:
@@ -239,10 +248,25 @@ class ChartMapper:
                 address = _address_of(item)
                 if address:
                     self._ensure_view_ip(row.id, address, IPType.forwarder)
+            self._set_forward_only(row, _is_true(view.get("forward_only")))
+        elif host in self.member_forwarding:
+            addresses, forward_all = self.member_forwarding[host]
+            for address in addresses:
+                self._ensure_view_ip(row.id, address, IPType.forwarder)
+            self._set_forward_only(row, forward_all)
+        else:
+            self._set_forward_only(row, False)
         key = (host, name)
         if key not in self._counted_views:
             self._counted_views.add(key)
             self.stats.views += 1
+
+    def _set_forward_only(self, row: DnsView, enabled: bool) -> None:
+        """Store whether this view forwards every query."""
+        if bool(row.forward_only) == enabled:
+            return
+        row.forward_only = enabled
+        self._mutated = True
 
     def _store_nsgroup(self, group: dict) -> None:
         """Remember an authoritative name-server group's members."""

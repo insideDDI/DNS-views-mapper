@@ -12,7 +12,7 @@ cd dns_view_mapper
 python graph.py
 ```
 
-The command writes `servers-views.dot` in the current directory and prints that path. It does not open a viewer. The graph runs left to right: servers are the left column, views are the column to their right, and authoritative zones are the column to the right of the views. Servers are boxes labeled with the server name and addresses. Views are ellipses. Authoritative zones are folders labeled `master` or `slave` plus the zone name. An edge links each server to its views, and each view to its authoritative zones. Forward zones are not included in this file. Views with no server stay in the view column.
+The command writes `servers-views.dot` in the current directory and prints that path. It does not open a viewer. The graph runs left to right: servers are the left column, views are the column to their right, and authoritative zones are the column to the right of the views. Servers are rectangles labeled with the server name and addresses. Views are ellipses. Authoritative zones are folders labeled `master` or `slave` plus the zone name. An edge links each server to its views, and each view to its authoritative zones. When a member sets default forwarders, each of its views that does not replace them has an edge to a node labeled with that forwarder address. When the member also sets forward-all (`forward_only`), the view links to a `forward all` node and that node links to the forwarder addresses. Other forward zones are not included in this file. Views with no server stay in the view column.
 
 ```bash
 python graph.py --output servers-views.dot
@@ -20,7 +20,7 @@ python graph.py --server_id 12
 python graph.py --server_id 12 --output server-12.dot
 ```
 
-`--output` sets the DOT file path. `--server_id` is the database id of one `dns_server` row. It writes `server-<id>.dot` unless `--output` is set. That file is the complete graph for that server: every view it serves and every zone on those views, including forward zones. The same left-to-right columns are used.
+`--output` sets the DOT file path. `--server_id` is the database id of one `dns_server` row. It writes `server-<id>.dot` unless `--output` is set. That file is the complete graph for that server: every view it serves and every zone on those views, including forward zones. Each forward zone has an edge to a node whose label is the target IP address. The same left-to-right columns are used, with those addresses to the right of the zones.
 
 The export is Graphviz DOT source. Draw it with the `dot` engine. `circo`, `twopi`, `neato`, and `fdp` ignore the left-to-right ranks and draw a circle or a force-directed picture.
 
