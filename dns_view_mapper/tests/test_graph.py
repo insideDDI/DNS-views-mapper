@@ -2,14 +2,21 @@
 
 from unittest import TestCase
 import logging
+import tempfile
 from ipaddress import IPv4Address
+from pathlib import Path
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 from graph import (
     Graph,
     Edge,
     Node,
-    NodeType
+    NodeType,
+    publish_servers_and_views,
     )
+from models import Base, DnsServer, DnsView, IPAddress
 import logger
 
 logger.configure()
@@ -88,3 +95,69 @@ class GraphTest(TestCase):
     def test_renderer(self):
         rendered = self.graph.render()
         logging.info(rendered)
+
+
+class DotRendererTest(TestCase):
+    """DOT renderer publishes servers and views without drawing them."""
+
+    def test_render_quotes_labels_and_edges(self):
+        """A server and a view become one DOT edge."""
+        chart = Graph()
+        chart.add_node(Node(
+            id='dns_server_1',
+            name='dns "one"\n192.0.2.10',
+            address=[],
+            node_type=NodeType.server,
+        ))
+        chart.add_node(Node(
+            id='dns_view_2',
+            name='internal',
+            address=[],
+            node_type=NodeType.view,
+        ))
+        chart.add_edge(Edge(
+            source='dns_server_1',
+            destination='dns_view_2',
+            label=None,
+            etype='-->',
+            weight=1,
+        ))
+        rendered = chart.render('dot')
+        self.assertIn('digraph servers_views', rendered)
+        self.assertIn('dns_server_1', rendered)
+        self.assertIn('dns_view_2', rendered)
+        self.assertIn('dns_server_1 -> dns_view_2', rendered)
+        self.assertIn('internal', rendered)
+        self.assertIn('\\"', rendered)
+        self.assertNotIn('output.html', rendered)
+
+    def test_publish_writes_every_server_and_view(self):
+        """The published file lists every server, its views, and orphans."""
+        engine = create_engine('sqlite://')
+        Base.metadata.create_all(engine)
+        db = Session(engine)
+        server = DnsServer(name='dns1')
+        server.ip_addresses.append(
+            IPAddress(address='192.0.2.10', address_int=0)
+        )
+        other = DnsServer(name='dns2')
+        db.add(server)
+        db.add(other)
+        db.flush()
+        db.add(DnsView(name='internal', server_id=server.id))
+        db.add(DnsView(name='external', server_id=other.id))
+        db.add(DnsView(name='orphan'))
+        db.commit()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'servers-views.dot'
+            rendered = publish_servers_and_views(str(path), db=db)
+            text = path.read_text()
+        db.close()
+        self.assertEqual(rendered, text)
+        self.assertIn('dns1', text)
+        self.assertIn('192.0.2.10', text)
+        self.assertIn('dns2', text)
+        self.assertIn('internal', text)
+        self.assertIn('external', text)
+        self.assertIn('orphan', text)
+        self.assertIn('->', text)
