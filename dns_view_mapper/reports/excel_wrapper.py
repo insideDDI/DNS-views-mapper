@@ -7,73 +7,91 @@ from pathlib import Path
 import pandas as pd
 from models import session, DnsServer, IPAddress, DnsView, Zone, ZoneIPAddress
 
+_EXPORT_COLUMNS = [
+    "DnsServer.name",
+    "DnsView.name",
+    "forward all",
+    "root name servers",
+    "Zone.name",
+    "Zone.zone_type",
+    "ZoneIPAddress.address",
+    "ZoneIPAddress.type",
+]
+
+
+def _zone_export_select():
+    """Select zone rows, including optional view forward-all and roots."""
+    return (
+        select(
+            DnsServer.name,
+            DnsView.name,
+            DnsView.forward_only,
+            DnsView.root_name_servers,
+            Zone.name,
+            Zone.zone_type,
+            ZoneIPAddress.address,
+            ZoneIPAddress.type,
+        )
+        .join(
+            DnsView,
+            DnsServer.id == DnsView.server_id,
+            isouter=False,
+        )
+        .join(
+            Zone,
+            Zone.dns_view_id == DnsView.id,
+            isouter=False,
+        )
+        .join(
+            ZoneIPAddress,
+            ZoneIPAddress.zone_id == Zone.id,
+            isouter=False,
+        )
+    )
+
+
+def _export_frame(results) -> pd.DataFrame:
+    """Return export rows with forward-all and root name servers as text."""
+    frame = pd.DataFrame.from_records(
+        list(results),
+        columns=_EXPORT_COLUMNS,
+    )
+    frame["forward all"] = frame["forward all"].map(_forward_all)
+    frame["root name servers"] = (
+        frame["root name servers"].fillna("").astype(str)
+    )
+    return frame
+
+
+def _forward_all(value) -> str:
+    """Return yes when this view forwards every query."""
+    if value:
+        return "yes"
+    return ""
+
+
+def _unique_csv(value) -> str:
+    """Join the distinct non-empty pieces of a semicolon list."""
+    seen = []
+    for part in str(value).split(";"):
+        text = part.strip()
+        if text and text not in seen:
+            seen.append(text)
+    return ";".join(seen)
+
 
 class ExcelWrapper:
     """Excel Wrapper."""
 
-    def __init__(self, server_id: int):
+    def __init__(self, server_id: int, db=None):
         """Initialize."""
         self.server_id = server_id
-        self.db = session
+        self.db = session if db is None else db
 
     def export(self) -> pd.DataFrame:
         """Export to Excel."""
-        query = (
-            select(
-                DnsServer.name,
-                DnsView.name,
-                Zone.name,
-                Zone.zone_type,
-                ZoneIPAddress.address,
-                ZoneIPAddress.type,
-            )
-            .join(
-                DnsView,
-                DnsServer.id == DnsView.server_id,
-                isouter=False,
-            )
-            # .join(
-            #     IPAddress,
-            #     IPAddress.server_id == DnsServer.id,
-            #     isouter=False,
-            # )
-            .join(
-                Zone,
-                Zone.dns_view_id == DnsView.id,
-                isouter=False,
-            )
-            .join(
-                ZoneIPAddress,
-                ZoneIPAddress.zone_id == Zone.id,
-                isouter=False,
-            )
-            .filter(DnsServer.id == self.server_id)
-        )
-
-        results = self.db.execute(query)
-        # output = []
-        # for row in results:
-        #     # Flatten the row into columns
-        #     output.append(
-        #         {
-        #             **row[0].__dict__,
-        #             **row[1].__dict__,
-        #             **row[2].__dict__,
-        #             **row[3].__dict__,
-        #         }
-        #     )
-        #     print(output[-1])
-        return pd.DataFrame.from_records(
-            results,
-            columns=[
-                "DnsServer.name",
-                "DnsView.name",
-                "Zone.name",
-                "Zone.zone_type",
-                "ZoneIPAddress.address",
-                "ZoneIPAddress.type",
-            ],
-        )
+        query = _zone_export_select().filter(DnsServer.id == self.server_id)
+        return _export_frame(self.db.execute(query))
 
     def zones_forwarders(self):
         """Export DNS zones and forwarders.
@@ -84,43 +102,7 @@ class ExcelWrapper:
           same server
         - Forwarders for each zone if master server is not present
         """
-        query = (
-            select(
-                DnsServer.name,
-                DnsView.name,
-                Zone.name,
-                Zone.zone_type,
-                ZoneIPAddress.address,
-                ZoneIPAddress.type,
-            )
-            .join(
-                DnsView,
-                DnsServer.id == DnsView.server_id,
-                isouter=False,
-            )
-            .join(
-                Zone,
-                Zone.dns_view_id == DnsView.id,
-                isouter=False,
-            )
-            .join(
-                ZoneIPAddress,
-                ZoneIPAddress.zone_id == Zone.id,
-                isouter=False,
-            )
-        )
-        results = self.db.execute(query)
-        return pd.DataFrame.from_records(
-            results,
-            columns=[
-                "DnsServer.name",
-                "DnsView.name",
-                "Zone.name",
-                "Zone.zone_type",
-                "ZoneIPAddress.address",
-                "ZoneIPAddress.type",
-            ],
-        )
+        return _export_frame(self.db.execute(_zone_export_select()))
 
 
 def main():
@@ -299,12 +281,20 @@ def main():
         [
             "ZoneIPAddress.address",
             "Zone.zone_type",
+            "forward all",
+            "root name servers",
         ]
     ].agg(";".join)
     # split the zone_type column by ';' and store just the first value
     filtered_zones["Zone.zone_type"] = (
         filtered_zones["Zone.zone_type"].str.split(";").apply(lambda x: x[0])
     )
+    filtered_zones["forward all"] = filtered_zones["forward all"].map(
+        _unique_csv
+    )
+    filtered_zones["root name servers"] = filtered_zones[
+        "root name servers"
+    ].map(_unique_csv)
     filtered_zones.to_excel(output_dir / Path("export_filtered_zones.xlsx"))
     # Filter by zone_type into separate dataframes
     filtered_zones[
