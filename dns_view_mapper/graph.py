@@ -150,9 +150,9 @@ class DotRenderer(Renderer):
 
     _shapes = {
         NodeType.server: "rectangle",
-        NodeType.view: "ellipse",
-        NodeType.zone: "folder",
-        NodeType.helper: "ellipse",
+        NodeType.view: "rectangle",
+        NodeType.zone: "rectangle",
+        NodeType.helper: "rectangle",
     }
 
     @staticmethod
@@ -172,7 +172,7 @@ class DotRenderer(Renderer):
         graph.graph_attr.update(
             layout="dot",
             rankdir="LR",
-            splines="polyline",
+            splines="line",
             ranksep="1.4",
         )
         # rank=source is the left side when rankdir is LR. Views share the
